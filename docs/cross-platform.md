@@ -42,8 +42,10 @@ keywords: windows, linux, clip, multilingual, translation, ocr, paddleocr, famil
 
 ## Smart features off the Mac (13 Dec 2026)
 All run with OpenCV's DNN module (no extra packages), and their models download only when you press Install.
-- **Search by description** (`scanner/clip.py`; Settings › Smart features, about 607 MB). This is OpenAI CLIP ViT-B/32 (MIT), the ONNX
-  export Immich publishes (`huggingface.co/immich-app/ViT-B-32__openai`), checked by SHA-256. It has the same `clip index|serve`
+- **Search by description** (`scanner/clip.py`; Settings › Smart features, about 607 MB). This is OpenAI CLIP ViT-B/32 (MIT), the
+  Transformers.js ONNX export of `openai/clip-vit-base-patch32` (`huggingface.co/Xenova/clip-vit-base-patch32`, MIT), checked by
+  SHA-256. (Until 13 Dec 2026 it was Immich's export, which states no licence of its own; the two agree to 0.95–0.99 and score in
+  the same ranges, but their vectors differ, so the new model name re-indexes.) It has the same `clip index|serve`
   commands and JSON-lines protocol as the Mac's `src/Clip.swift`, so `smart.py` drives both. The tokenizer is a port of
   OpenAI's `simple_tokenizer.py` (checked against CLIP's own ids). The model's name is kept in `clip_model`, and vectors
   are redone if it changes. This model scores in a narrow band: a photo that has the thing ≈0.26–0.31, one that doesn't ≤0.245. So it

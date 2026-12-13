@@ -1,5 +1,5 @@
-"""Search photos by description on Windows/Linux: OpenAI CLIP ViT-B/32 (MIT), the ONNX export Immich publishes
-(huggingface.co/immich-app/ViT-B-32__openai), run with OpenCV's DNN module — no extra packages. Same commands and the same
+"""Search photos by description on Windows/Linux: OpenAI CLIP ViT-B/32 (MIT), the Transformers.js ONNX export of
+openai/clip-vit-base-patch32 (huggingface.co/Xenova/clip-vit-base-patch32, MIT), run with OpenCV's DNN module — no extra packages. Same commands and the same
 JSON-lines protocol as the Mac's src/Clip.swift, so smart.py drives both:
 
   clip index --models DIR [--all]   one 512-number vector per photo (from the grid thumbnail) -> index.sqlite file_clip
@@ -23,7 +23,7 @@ from PIL import Image
 
 from scanner.common import Progress, Tx, arg, connect, log, open_dbs
 
-MODEL = "clip-vit-b32-openai"
+MODEL = "clip-vit-b32-openai-hf"
 SCHEMA = """CREATE TABLE IF NOT EXISTS file_clip (file_id INTEGER PRIMARY KEY, sig INTEGER, v BLOB);
 CREATE TABLE IF NOT EXISTS clip_model (name TEXT);"""
 MEAN = np.array([0.48145466, 0.4578275, 0.40821073], np.float32)

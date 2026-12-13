@@ -29,11 +29,13 @@ CLIP_PKG_FILES = ["Manifest.json", "Data/com.apple.CoreML/model.mlmodel", "Data/
 RAW = "https://raw.githubusercontent.com/apple/ml-mobileclip/main/ios_app/MobileCLIPExplore/Resources/"
 CLIP_EXTRA = [("clip-vocab.json", RAW + "clip-vocab.json"), ("clip-merges.txt", RAW + "clip-merges.txt")]
 CLIP_SIZE = 305 << 20   # total download, for the progress bar
-# Windows/Linux: OpenAI CLIP ViT-B/32 (MIT) as ONNX, exported by Immich; run by scanner/clip.py with OpenCV
-PY_HF = "https://huggingface.co/immich-app/ViT-B-32__openai/resolve/main/"
-PY_CLIP = [("textual/model.onnx", "b80cf0af751533a6712d92247f0ddc0c95208748bc59a1a27f33e67be6864e3b"),
-           ("visual/model.onnx", "33a3df41ceef21acdf371af00f6dd0456ec1f9eba24d03a7720f9c3734e40859"),
-           ("textual/vocab.json", None), ("textual/merges.txt", None)]
+# Windows/Linux: OpenAI CLIP ViT-B/32 (MIT) as ONNX, the Transformers.js export of openai/clip-vit-base-patch32 (MIT);
+# run by scanner/clip.py with OpenCV. (local path, path in the repo, SHA-256)
+PY_HF = "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/"
+PY_CLIP = [("textual/model.onnx", "onnx/text_model.onnx", "3f6571f5bad13a97c469c1622e1cfc4d9aef78b79fdbfcff804ca357bfada8cc"),
+           ("visual/model.onnx", "onnx/vision_model.onnx", "fd6e1402a588279d1723c7534d4bcba5bc0b14b47dfab0e46f8c47b8270d7d40"),
+           ("textual/vocab.json", "vocab.json", None), ("textual/merges.txt", "merges.txt", None)]
+PY_OLD_DIR = "clip-vit-b32"   # the earlier export (Dec 2026), removed once the new one is in
 PY_CLIP_SIZE = 607 << 20
 
 
@@ -42,7 +44,7 @@ def init(bin_path, code, support, data):
 
 
 def clip_dir():
-    return os.environ.get("FG_CLIP_MODELS") or os.path.join(CFG["support"], "models", "mobileclip-b" if native() else "clip-vit-b32")
+    return os.environ.get("FG_CLIP_MODELS") or os.path.join(CFG["support"], "models", "mobileclip-b" if native() else "clip-vit-b32-hf")
 
 
 def ai_dir():
@@ -51,7 +53,7 @@ def ai_dir():
 
 def _clip_files():
     if not native():
-        return [(rel, PY_HF + rel) for rel, _ in PY_CLIP]
+        return [(rel, PY_HF + src) for rel, src, _ in PY_CLIP]
     out = []
     for pkg in CLIP_PARTS:
         for f in CLIP_PKG_FILES:
@@ -133,12 +135,15 @@ def clip_install():
                 size = CLIP_SIZE if native() else PY_CLIP_SIZE
                 _download(url, os.path.join(clip_dir(), rel),
                           lambda n: st.update(pct=min(99, int((base + n) * 100 / size))))
-                want = dict(PY_CLIP).get(rel) if not native() else None
+                want = {r: h for r, _, h in PY_CLIP}.get(rel) if not native() else None
                 if want and _sha256(os.path.join(clip_dir(), rel)) != want:
                     os.remove(os.path.join(clip_dir(), rel))
                     raise IOError("%s didn't match its published checksum" % rel)
                 done_bytes[0] += os.path.getsize(os.path.join(clip_dir(), rel))
             st.update(pct=100, phase="Learning what's in your photos…")
+            old = os.path.join(CFG["support"], "models", PY_OLD_DIR)
+            if not native() and not os.environ.get("FG_CLIP_MODELS") and os.path.isdir(old):
+                shutil.rmtree(old, ignore_errors=True)
             clip_index()
         except Exception as e:
             st["error"] = "Couldn't download the search model: %s" % e
