@@ -206,7 +206,7 @@ def make(reason="auto", force=False):
 
 
 def _prune(d, keep):
-    fs = sorted(glob.glob(os.path.join(d, "userdata-*.json.gz")), reverse=True)
+    fs = sorted(glob.glob(os.path.join(d, "userdata-*.json.gz")), key=lambda f: (os.path.basename(f)[:24], os.path.getmtime(f)), reverse=True)
     for f in fs[keep:]:
         try:
             os.remove(f)   # only this app's own backup files
@@ -248,7 +248,9 @@ def listing():
             if h:
                 out.append(dict(h, file=n, where=label, copies=[label], at=st.st_mtime, bytes=st.st_size,
                                 reason=n.split(".")[0].split("-", 3)[-1]))
-    out.sort(key=lambda x: x["file"], reverse=True)
+    # newest first: by the time in the name, then by when the file was written (two in the same second sort by
+    # their reason's spelling otherwise, and "newest" would be wrong)
+    out.sort(key=lambda x: (x["file"][:len("userdata-YYYYmmdd-HHMMSS")], x["at"]), reverse=True)
     return out
 
 

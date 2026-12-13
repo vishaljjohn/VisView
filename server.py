@@ -779,6 +779,7 @@ def search_where(c, text):
     (month, year, season, holiday, time of day, 'last summer') or a kind of file (video, live, panorama, favorite).
     Misspelled words are matched to the closest word search knows."""
     have_lab, have_txt = has_table(c, "file_labels"), has_table(c, "file_text")
+    have_meta = has_table(c, "file_meta")
     have_col = has_table(c, "file_colors")
     where, args = [], []
     terms_all = search_terms(c, text)
@@ -807,6 +808,9 @@ def search_where(c, text):
             ors += ["(%s LIKE ? AND wstart(%s, ?))" % (col, col) for col in cols]
             ors.append("fi.id IN (SELECT f.file_id FROM faces f JOIN persons p ON p.id=f.person_id WHERE p.name LIKE ? AND wstart(p.name, ?))")
             a += [like, term] * (len(cols) + 1)
+            if have_meta:   # your captions (plugins/ratings.py)
+                ors.append("fi.path IN (SELECT path FROM file_meta WHERE caption LIKE ? AND wstart(caption, ?))")
+                a += [like, term]
             if have_lab:
                 labs = sorted(term_labels(c, term))
                 if labs:
@@ -1025,9 +1029,17 @@ def screenshots_where(c):
     return "(" + " OR ".join(parts) + ")"
 
 
+def _locked_out():
+    """the locked folder has a PIN and this request hasn't unlocked it (plugins/locked.py)"""
+    lk = sys.modules.get("plugins.locked")
+    return bool(lk and not lk.unlocked())
+
+
 def api_photos(c, q):
     where, args = ["1=1"], []
     g = lambda k: q.get(k, [None])[0]
+    if g("private") == "1" and _locked_out():
+        return {"items": [], "total": 0, "locked": True}
     if g("person"):
         where.append("fi.id IN (SELECT file_id FROM faces WHERE person_id=?)"); args.append(int(g("person")))
     if g("with"):  # photos with ALL of these people
@@ -1071,6 +1083,8 @@ def api_photos(c, q):
     if g("fav") == "1":
         where.append("""(fi.path IN (SELECT path FROM favorites) OR fi.path IN (SELECT e.edit_path FROM edits e
                         WHERE e.mode='replace' AND e.orig_path IN (SELECT path FROM favorites)))""")
+    if g("rating") and has_table(c, "file_meta"):   # Rated: at least this many stars (plugins/ratings.py)
+        where.append("fi.path IN (SELECT path FROM file_meta WHERE rating>=?)"); args.append(int(g("rating")))
     if g("faces") == "1":
         where.append("fi.nfaces>0")
     elif g("faces") == "0":
@@ -1144,7 +1158,7 @@ def api_timeline(c):
 
 def api_scrub(c, q):
     """months with counts for the timeline scrubber on the right of a grid (newest first). Takes the same filters as
-    the grid it sits on: kind, noarchive, collection (screenshots|archive), person, fav, album."""
+    the grid it sits on: kind, noarchive, collection (screenshots|archive), person, fav, album, rating."""
     g = lambda k: (q.get(k) or [""])[0]
     f, args = VIS + " AND taken IS NOT NULL", []
     if g("kind") in ("photo", "video"):
@@ -1157,10 +1171,15 @@ def api_scrub(c, q):
         f += " AND fi.path IN (SELECT path FROM archived)"
     if g("person"):
         f += " AND fi.id IN (SELECT file_id FROM faces WHERE person_id=?)"; args.append(int(g("person")))
-    if g("fav") == "1":
-        f += " AND fi.path IN (SELECT path FROM favorites)"
+    if g("fav") == "1":   # the same as the grid's filters (an edit that replaces its original counts too)
+        f += """ AND (fi.path IN (SELECT path FROM favorites) OR fi.path IN (SELECT e.edit_path FROM edits e
+                 WHERE e.mode='replace' AND e.orig_path IN (SELECT path FROM favorites)))"""
     if g("album"):
-        f += " AND fi.path IN (SELECT path FROM album_items WHERE album_id=?)"; args.append(int(g("album")))
+        f += """ AND (fi.path IN (SELECT path FROM album_items WHERE album_id=?) OR fi.path IN (SELECT e.edit_path FROM edits e
+                 WHERE e.mode='replace' AND e.orig_path IN (SELECT path FROM album_items WHERE album_id=?)))"""
+        args += [int(g("album"))] * 2
+    if g("rating") and has_table(c, "file_meta"):
+        f += " AND fi.path IN (SELECT path FROM file_meta WHERE rating>=?)"; args.append(int(g("rating")))
     return {"months": rows(c, """SELECT CAST(strftime('%Y', taken, 'unixepoch', 'localtime') AS INTEGER) AS y,
                  CAST(strftime('%m', taken, 'unixepoch', 'localtime') AS INTEGER) AS m, COUNT(*) AS n
                  FROM files fi WHERE """ + f + """ GROUP BY y, m ORDER BY y DESC, m DESC""", args)}
@@ -1646,7 +1665,6 @@ SMALL_PERSON = 15   # questions: named people first, then big groups; people wit
 
 def api_review_next(c, q):
     skip = [int(x) for x in q.get("skip", [""])[0].split(",") if x]
-    kinds = []
     # face questions: borderline faces, best candidates first
     sk = ",".join(str(x) for x in skip) or "0"
     only = q.get("person", [""])[0]
@@ -2005,6 +2023,8 @@ def handle_post(path, body):
                 c.execute("UPDATE faces SET person_id=NULL, locked=0 WHERE id=?", (fid,))
             refresh_person(c, pid)
             out["removed"] = len(ids)
+        elif path == "/api/private/remove" and _locked_out():
+            return {"error": "Unlock the locked folder first"}
         elif path in ("/api/private/add", "/api/private/remove"):   # Hidden photos (behind Touch ID in the Mac app); files are not moved
             ids = [int(i) for i in body.get("files") or []]
             paths = [r[0] for r in c.execute("SELECT path FROM files WHERE id IN (%s)" % ",".join("?" * len(ids)), ids)] if ids else []
@@ -2480,6 +2500,10 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(b)))
         self.send_header("Cache-Control", "no-store")
+        ck = getattr(plugins.REQ, "cookie", None)
+        if ck:   # e.g. the locked folder's unlock (plugins/locked.py)
+            self.send_header("Set-Cookie", ck)
+            plugins.REQ.cookie = None
         self.end_headers()
         self.wfile.write(b)
 
@@ -2569,6 +2593,9 @@ class H(BaseHTTPRequestHandler):
         p = u.path
         if self._foreign():
             return self.send_error(403)
+        plugins.REQ.headers, plugins.REQ.cookie = self.headers, None
+        if plugins.blocked(p):   # a hidden photo while the locked folder is locked
+            return self.send_error(404)
         try:
             if p.startswith("/editsource/"):   # the photo, upright and full size, for the editor
                 c = db()
@@ -2780,6 +2807,7 @@ class H(BaseHTTPRequestHandler):
         # only accept requests from our own page (blocks other websites from driving the local API)
         if self._foreign():
             return self.send_json({"error": "forbidden"}, 403)
+        plugins.REQ.headers, plugins.REQ.cookie = self.headers, None
         n = int(self.headers.get("Content-Length") or 0)
         path = urllib.parse.urlparse(self.path).path
         if path == "/api/edit/save":   # one JSON line, then the edited JPEG

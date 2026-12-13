@@ -13,8 +13,8 @@ BUILD="$(mktemp -d)"
 trap 'rm -rf "$BUILD"' EXIT
 
 echo "Building the scanner (Apple silicon + Intel)…"
-swiftc -O -swift-version 5 -target arm64-apple-macos$MIN -o "$BUILD/fg-arm64" src/*.swift 2>"$BUILD/scan.log" || { grep error: "$BUILD/scan.log"; exit 1; }
-swiftc -O -swift-version 5 -target x86_64-apple-macos$MIN -o "$BUILD/fg-x86" src/*.swift 2>>"$BUILD/scan.log" || { grep error: "$BUILD/scan.log"; exit 1; }
+swiftc -O -swift-version 5 -target arm64-apple-macos$MIN -o "$BUILD/fg-arm64" -Xlinker -weak_framework -Xlinker Translation src/*.swift 2>"$BUILD/scan.log" || { grep error: "$BUILD/scan.log"; exit 1; }
+swiftc -O -swift-version 5 -target x86_64-apple-macos$MIN -o "$BUILD/fg-x86" -Xlinker -weak_framework -Xlinker Translation src/*.swift 2>>"$BUILD/scan.log" || { grep error: "$BUILD/scan.log"; exit 1; }
 lipo -create "$BUILD/fg-arm64" "$BUILD/fg-x86" -output "$BUILD/facegroups"
 
 echo "Building the app…"

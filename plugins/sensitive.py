@@ -76,7 +76,16 @@ def after_scan():
         c.close()
 
 
+def _locked():
+    """the locked folder has a PIN that this request hasn't entered (plugins/locked.py): these photos are in Hidden"""
+    import sys
+    lk = sys.modules.get("plugins.locked")
+    return bool(lk and not lk.unlocked())
+
+
 def handle_get(path, q, c):
+    if path == "/api/sensitive/review" and _locked():
+        return {"items": [], "locked": True}
     if path == "/api/sensitive/pending":
         r = c.execute("""SELECT COUNT(*), SUM(seen=0) FROM sensitive_review s JOIN files f ON f.path=s.path
                          WHERE s.state='hidden' AND f.status='ok' AND s.path IN (SELECT path FROM private_files)""").fetchone()
@@ -102,6 +111,8 @@ def handle_post(path, body, c):
             sweep(c)
         return {"ok": True, "auto": on}
     if path == "/api/sensitive/answer":
+        if _locked():
+            return {"error": "Unlock Hidden first"}
         ids = [int(i) for i in body.get("files") or []]
         if not ids:
             return {"ok": True, "n": 0}

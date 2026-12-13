@@ -107,6 +107,25 @@ def main():
         fh.write("#version: 0.2\nc a\nca t</w>\n")
     ids = Tokenizer(tdir).encode("A   CAT")[0][:5].tolist()
     check("the search tokenizer (lower case, byte-pair merges, start/end marks)", ids == [49406, 320, 2368, 49407, 0], ids)
+    # search in other languages: the multilingual model's WordPiece tokenizer (cased, accents kept, CJK split)
+    from scanner.mclip import WordPiece
+    with open(os.path.join(tdir, "wp.txt"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(["[PAD]", "[UNK]", "[CLS]", "[SEP]", "per", "##ro", "en", "la", "playa", "犬", "!"]))
+    wp = WordPiece(os.path.join(tdir, "wp.txt")).encode("perro en la playa 犬!")[0].tolist()
+    check("the multilingual search tokenizer (word pieces, CJK, punctuation)", wp == [2, 4, 5, 6, 7, 8, 9, 10, 3], wp)
+    # star ratings and captions into an XMP sidecar, keeping another app's own fields
+    from plugins.ratings import read_xmp, write_xmp
+    pic = os.path.join(tmp, "xmp-test.jpg")
+    open(pic, "wb").close()
+    with open(os.path.join(tmp, "xmp-test.xmp"), "w", encoding="utf-8") as fh:
+        fh.write('<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+                 '<rdf:Description xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" '
+                 'crs:Exposure2012="+0.35"><xmp:Rating>3</xmp:Rating></rdf:Description></rdf:RDF></x:xmpmeta>')
+    before = read_xmp(pic)
+    write_xmp(pic, rating=5, caption="Été à la plage", fields=("rating", "caption"))
+    after, raw = read_xmp(pic), open(os.path.join(tmp, "xmp-test.xmp"), encoding="utf-8").read()
+    check("XMP sidecars: read another app's rating, write ours, keep its other fields",
+          before.get("rating") == 3 and after == {"rating": 5, "caption": "Été à la plage"} and "Exposure2012" in raw, (before, after))
     import sqlite3
     c = sqlite3.connect(os.path.join(store, "data", "index.sqlite"))
     n = dict(c.execute("SELECT status, COUNT(*) FROM files GROUP BY 1"))

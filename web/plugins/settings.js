@@ -4,6 +4,12 @@
    read and changed through the app (messages "prefs" / "pref:<key>:<0|1>" / "port:<n>"; it answers with onAppPrefs). */
 'use strict';
 (function () {
+  // a QR code for a link (phone backup, family sharing); window.qrInto so feature files can use it too
+  const qrInto = window.qrInto = (el, text) => {
+    const go = () => { const q = qrcode(0, 'M'); q.addData(text); q.make(); el.innerHTML = q.createSvgTag(4, 0); };
+    if (window.qrcode) return go();
+    const sc = document.createElement('script'); sc.src = '/web/vendor/qrcode.js'; sc.onload = go; document.head.appendChild(sc);
+  };
   const SECTIONS = [['lib', 'Library'], ['look', 'Appearance'], ['auto', 'Automation'], ['people', 'People'], ['phone', 'iPhone'], ['ai', 'Smart features'], ['mem', 'Memories'],
     ['store', 'Map & storage'], ['bk', 'Backups'], ['health', 'Health'], ['adv', 'Advanced'], ['help', 'Help']];
   const mb = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : n >= 1e3 ? Math.round(n / 1e3) + ' KB' : n + ' B';
@@ -114,11 +120,6 @@
       $('#stPhDirSave').onclick = async () => { const j = await post('/api/phone/settings', { folder: $('#stPhDir').value }); toast('Imports go to ' + j.folder + '/'); drawPhone(); };
       const u = $('#stPhUsb'); if (u) u.onchange = e => msg('pref:iphoneImport:' + (e.target.checked ? 1 : 0));
       const n = $('#stPhNow'); if (n) n.onclick = () => { msg('iphone:import'); toast('Looking for an iPhone…'); };
-    };
-    const qrInto = (el, text) => {
-      const go = () => { const q = qrcode(0, 'M'); q.addData(text); q.make(); el.innerHTML = q.createSvgTag(4, 0); };
-      if (window.qrcode) return go();
-      const sc = document.createElement('script'); sc.src = '/web/vendor/qrcode.js'; sc.onload = go; document.head.appendChild(sc);
     };
     drawPhone();
     window.onPhoneStatus = t => { if (appP) { appP.iphoneStatus = t; drawPhone(); } };

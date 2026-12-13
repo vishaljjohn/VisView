@@ -214,13 +214,13 @@ function renderSmartPanel(el, st) {
   else if (e.installing) eHtml = `${esc(inst.phase || 'Installing…')} ${bar(inst.pct)} <button class="btn" id="smAiCancel">Cancel</button>`;
   else eHtml = `${inst.error ? `<div class="err">${esc(inst.error)}</div>` : ''}<button class="btn filled" id="smAiOn">Install AI editing</button>
     <span class="muted small">Downloads FLUX.2 Klein 4B: about 16 GB once, about 10 GB kept (needs about 26 GB free while installing). ${e.free_gb != null ? fmtN(e.free_gb) + ' GB free on this Mac.' : ''}</span>`;
-  const cut = st.mac_only ? `<div class="sm-row"><div class="sm-t"><b>Select subject &amp; people</b><div class="muted small">One click selects the person or thing in a photo in the editor (to cut it out, or brighten just them). Open ISNet and U²-Net models, on this computer.</div></div><div class="sm-c" id="smCut">…</div></div>` : '';
+  const cut = st.mac_only ? `<div class="sm-row"><div class="sm-t"><b>Text in photos</b><div class="muted small">Find photos by the words in them: signs, screenshots, notes, receipts. PaddleOCR (PP-OCRv5), on this computer.</div></div><div class="sm-c" id="smOcr">…</div></div><div class="sm-row"><div class="sm-t"><b>Search in any language</b><div class="muted small">Describe photos in Spanish, German, Japanese, Hindi and 50+ other languages (“perro en la playa”). A multilingual model that works with the search index you already have, on this computer.</div></div><div class="sm-c" id="smMclip">…</div></div><div class="sm-row"><div class="sm-t"><b>Select subject &amp; people</b><div class="muted small">One click selects the person or thing in a photo in the editor (to cut it out, or brighten just them). Open ISNet and U²-Net models, on this computer.</div></div><div class="sm-c" id="smCut">…</div></div>` : '';
   el.innerHTML = `${cut}
-    <div class="sm-row"><div class="sm-t"><b>Search by description</b><div class="muted small">Find photos by what's in them, or by dropping in a photo. ${s.engine ? 'OpenAI CLIP' : 'Apple MobileCLIP'}, on this computer.</div></div><div class="sm-c">${sHtml}</div></div>
+    <div class="sm-row"><div class="sm-t"><b>Search by description</b><div class="muted small">Find photos by what's in them, or by dropping in a photo. ${s.engine ? 'OpenAI CLIP' : 'Apple MobileCLIP'}, on this computer.${s.engine ? '' : ' Type in any language you have added under System Settings › General › Language &amp; Region › Translation Languages: the words are translated on this Mac (macOS 26 or later).'}</div></div><div class="sm-c">${sHtml}</div></div>
     <div class="sm-row"><div class="sm-t"><b>AI editing</b><div class="muted small">Describe a change (“make it sunset”, “remove the people in the back”), restore old photos. Runs on this Mac; slower than the other tools (about 20–60 s per result).</div></div><div class="sm-c">${eHtml}</div></div>`;
   const on = (id, fn) => { const b = $('#' + id, el); if (b) b.onclick = fn; };
   on('smSearchOn', installSearch);
-  if (st.mac_only) drawCut();
+  if (st.mac_only) { drawCut(); drawPack('ocr', '#smOcr', 'Installed · the next scan reads the text in your photos; search finds it.'); drawPack('mclip', '#smMclip', 'Installed · search understands other languages now.'); }
   on('smReindex', async () => { await post('/api/smart/search/reindex', {}); watchSmart(); });
   on('smAiOn', async () => {
     const ok = await confirmDialog('Install AI editing?', 'This downloads about 16 GB (FLUX.2 Klein 4B and its own Python), keeps a compact 10 GB copy, and can take 20+ minutes on a fast connection. You can keep using the app meanwhile. It can be removed again here.', 'Install');
@@ -229,6 +229,17 @@ function renderSmartPanel(el, st) {
   on('smAiCancel', async () => { await post('/api/ai/install/cancel', {}); watchSmart(); });
   on('smAiRemove', async () => { const st = await smartStatus(true); const gb = st && st.edit && st.edit.size_gb;
     if (await confirmDialog('Uninstall AI editing?', `Frees ${gb ? gb + ' GB' : 'about 10 GB'} by deleting only the AI model and the Python it runs on.<br><br><b>Kept:</b> all your photos and videos, every edited photo (including AI edits — they still open and can be changed), albums, names and search.<br><br>You can install it again any time from here.`, 'Uninstall', true)) { await post('/api/ai/remove', {}); watchSmart(); } });
+}
+/** Windows/Linux: a model pack's Install button (plugins/facemodels.py) */
+function drawPack(pack, sel, doneText) {
+  api('/api/' + pack + 'models').then(r => {
+    const el = $(sel); if (!el || !r) return;
+    const d = r.download || {};
+    el.innerHTML = r.installed ? `<span class="ok">Installed</span> · ${esc(doneText)}`
+      : `${d.error ? `<div class="err">${esc(d.error)}</div>` : ''}${d.running ? `Downloading… ${bar(d.pct)}` : `<button class="btn filled" data-go="1">Install (about ${r.mb} MB)</button>`}`;
+    const b = el.querySelector('[data-go]'); if (b) b.onclick = async () => { await post('/api/' + pack + 'models/install', {}); drawPack(pack, sel, doneText); };
+    if (d.running) setTimeout(() => drawPack(pack, sel, doneText), 1000);
+  });
 }
 /** Windows/Linux: the cut-out models' Install button (plugins/facemodels.py) */
 function drawCut() {

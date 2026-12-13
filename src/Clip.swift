@@ -5,6 +5,8 @@
 // Files that must be in DIR:  mobileclip_blt_image.mlpackage/  mobileclip_blt_text.mlpackage/  clip-vocab.json  clip-merges.txt
 // (the compiled .mlmodelc copies are cached in DIR too). Photos are never touched; only thumbnails are read.
 import Foundation
+import NaturalLanguage
+import Translation
 import CoreML
 import CoreImage
 import ImageIO
@@ -344,6 +346,32 @@ private final class ClipStore {
     }
 }
 
+/// The query in English (MobileCLIP knows English): translated with Apple's on-device Translation (macOS 26+; languages
+/// from System Settings › General › Language & Region › Translation Languages) when it is confidently in another installed
+/// language, else as it is. Nothing leaves the Mac. `clip serve` runs off the main thread, which Translation needs.
+private var translated: [String: String] = [:]
+func toEnglish(_ q: String) -> String {
+    guard #available(macOS 26.0, *) else { return q }
+    if let t = translated[q] { return t }
+    let words = q.split(whereSeparator: { $0 == " " }).count
+    let r = NLLanguageRecognizer()
+    r.processString(q)
+    guard let lang = r.dominantLanguage, lang != .english, lang != .undetermined,
+          (r.languageHypotheses(withMaximum: 1)[lang] ?? 0) > (words > 1 ? 0.5 : 0.8) else { return q }
+    final class Box: @unchecked Sendable { var s: String; init(_ s: String) { self.s = s } }
+    let out = Box(q), sem = DispatchSemaphore(value: 0)
+    Task.detached {
+        let src = Locale.Language(identifier: lang.rawValue), en = Locale.Language(identifier: "en")
+        if await LanguageAvailability().status(from: src, to: en) == .installed,
+           let t = try? await TranslationSession(installedSource: src, target: en).translate(q).targetText, !t.isEmpty { out.s = t }
+        sem.signal()
+    }
+    if sem.wait(timeout: .now() + 8) == .timedOut { return q }
+    if translated.count > 500 { translated.removeAll() }
+    translated[q] = out.s
+    return out.s
+}
+
 func runClipServe(_ p: Paths, models: URL) throws {
     let db = try DB(path: p.db.path)
     try db.exec(CLIP_SCHEMA)
@@ -362,7 +390,7 @@ func runClipServe(_ p: Paths, models: URL) throws {
                 }
                 store.maybeReload()
                 if let t = o["embed_text"] as? String {
-                    jsonLine(["vec": try eng.embedText(t).map { Double($0) }]); return
+                    jsonLine(["vec": try eng.embedText(toEnglish(t)).map { Double($0) }]); return
                 }
                 guard let terms = o["terms"] as? [[String: Any]], !terms.isEmpty else { throw DBError(description: "no terms") }
                 guard store.dim > 0 else { jsonLine(["results": [Any]()]); return }
@@ -370,7 +398,7 @@ func runClipServe(_ p: Paths, models: URL) throws {
                 for t in terms {
                     let w = Float((t["w"] as? NSNumber)?.doubleValue ?? 1)
                     var v: [Float]
-                    if let s = t["text"] as? String { v = try eng.embedText(s) }
+                    if let s = t["text"] as? String { v = try eng.embedText(toEnglish(s)) }
                     else if let path = t["image"] as? String {
                         guard let cg = ClipEngine.decode(url: URL(fileURLWithPath: path)), let e = eng.embedImage(cg) else { throw DBError(description: "cannot read image \(path)") }
                         v = e

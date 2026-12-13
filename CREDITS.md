@@ -1,7 +1,7 @@
 ---
 title: Credits and licences of third-party code, models and data
 summary: Everything VisView uses that someone else made — bundled code and data, models downloaded when you press Install, map tiles, and projects whose ideas were borrowed — with each licence.
-keywords: credits, immich, clip, isnet, u2net, geonames, licences, licenses, attribution, third party, open source, models, leaflet, natural earth, openstreetmap, opencv, yunet, sface
+keywords: credits, immich, clip, multilingual, paddleocr, xmp, unsplash, isnet, u2net, geonames, licences, licenses, attribution, third party, open source, models, leaflet, natural earth, openstreetmap, opencv, yunet, sface
 ---
 
 # Credits
@@ -22,6 +22,8 @@ VisView itself is under the MIT licence (`LICENSE`). It stands on the work of ma
 | [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) face recognition | Yaoyao Zhong et al. (OpenCV Zoo) | Apache-2.0 | face prints on Windows/Linux |
 | [OpenAI CLIP](https://github.com/openai/CLIP) ViT-B/32, ONNX export by [Immich](https://huggingface.co/immich-app/ViT-B-32__openai) (downloaded on Install) | OpenAI; ONNX export: Immich | MIT (CLIP) | search by description on Windows/Linux; the tokenizer in `scanner/clip.py` is a port of CLIP's `simple_tokenizer.py` (MIT) |
 | [ISNet general-use](https://github.com/xuebinqin/DIS) (downloaded on Install) | Xuebin Qin et al.; ONNX by [rembg](https://github.com/danielgatis/rembg) | Apache-2.0 | select subject on Windows/Linux |
+| [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv5 mobile detection + recognition, [official ONNX exports](https://huggingface.co/PaddlePaddle) (downloaded on Install) | PaddlePaddle | Apache-2.0 | text in photos on Windows/Linux; the pre- and post-processing in `scanner/ocr.py` follows PaddleOCR's and [RapidOCR](https://github.com/RapidAI/RapidOCR)'s (Apache-2.0), which Immich also uses |
+| [clip-ViT-B-32-multilingual-v1](https://huggingface.co/sentence-transformers/clip-ViT-B-32-multilingual-v1) (downloaded on Install) | Nils Reimers, sentence-transformers (UKP Lab) | Apache-2.0 | search in 50+ languages on Windows/Linux; its WordPiece tokenizer in `scanner/mclip.py` is a port of BERT's (Apache-2.0) |
 | [U²-Net human segmentation](https://github.com/xuebinqin/U-2-Net) (downloaded on Install) | Xuebin Qin et al.; ONNX by rembg | Apache-2.0 | select people on Windows/Linux |
 | [GeoNames](https://www.geonames.org) places with 500+ people (`web/vendor/towns.tsv.gz`, built by `tools/make_towns.py`) | GeoNames | CC BY 4.0 | offline town, region and country names on Windows/Linux |
 | [MobileCLIP](https://github.com/apple/ml-mobileclip) (Core ML) | Apple | see its model licence | search by description (Mac) |
@@ -47,9 +49,19 @@ Core ML models included in this repository and copied into the Mac app by `mac/b
 - Map: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL). Satellite: Esri World Imagery
   (© Esri and its data providers). Terrain: [OpenTopoMap](https://opentopomap.org) (CC-BY-SA). Their usage policies apply;
   VisView never downloads tiles in bulk.
-- On a Mac, place names come from Apple's geocoder (once per ~1 km area) and faces, things and text from Apple's Vision framework.
+- On a Mac, place names come from Apple's geocoder (once per ~1 km area) and faces, things and text from Apple's Vision framework;
+  searches in other languages are translated on the Mac by Apple's Translation framework.
+
+## README screenshot
+The photos in `docs/screenshot.jpg` (and the demo library it was taken from) are from [Unsplash](https://unsplash.com) via [Lorem Picsum](https://picsum.photos)
+(Unsplash License); their dates and places are made up for the demo. Photographers of the photos shown: Austin Neill, Christopher Sardegna, Cierra, Paul Jarvis, Rafael Souza.
 
 ## Ideas
 - [Facet](https://github.com/ncoevoet/facet) (MIT): sticky identities, merge suggestions and "needs naming" in face grouping.
-- [Immich](https://github.com/immich-app/immich) (AGPL-3.0): the phone backup design (pick albums/photos, skip what the server has by checksum, Wi-Fi only), the choice of CLIP ViT-B/32 for search off the Mac and its ONNX export. No Immich code is included.
+- [Immich](https://github.com/immich-app/immich) (AGPL-3.0), the open-source self-hosted photo server and VisView's biggest
+  inspiration: the phone backup design (pick albums/photos, skip what the server has by checksum, Wi-Fi only), the choice
+  of CLIP ViT-B/32 for search off the Mac and its ONNX export, multilingual search models, PP-OCR for text in photos,
+  star ratings and captions written to XMP sidecars (the fields Immich writes), the locked folder, and shared links.
+  VisView is not a fork of Immich and includes none of its code (its licence would not allow MIT): the features were
+  written anew after studying Immich's source and documentation.
 - More projects that were studied, and what was taken from each: `docs/ideas-from-open-source.md`.

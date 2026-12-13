@@ -1,0 +1,10 @@
+/* star ratings and captions in the viewer's Info panel (ratings.js) */
+.rt-row { display: flex; align-items: center; gap: 4px; margin: 2px 0 6px; }
+.rt-star { background: none; border: 0; padding: 0 2px; font-size: 20px; line-height: 1; color: #5f6368; cursor: pointer; }
+.rt-star.on { color: #fbbc04; }
+.rt-stars:hover .rt-star { color: #fbbc04; }
+.rt-stars .rt-star:hover ~ .rt-star { color: #5f6368; }
+.rt-cap { width: 100%; box-sizing: border-box; resize: none; overflow: hidden; background: transparent; color: inherit; font: inherit; font-size: 15px;
+  border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; margin: 0 0 6px -8px; }
+.rt-cap:hover, .rt-cap:focus { border-color: #5f6368; outline: none; }
+.rt-filter .chip.on { background: #a8c7fa; color: #062e6f; }

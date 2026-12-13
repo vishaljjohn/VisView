@@ -99,6 +99,13 @@ class Engine:
         self.d = d
         self.tok = Tokenizer(os.path.join(d, "textual"))
         self.text_net = cv2.dnn.readNetFromONNX(os.path.join(d, "textual", "model.onnx"))
+        self.multi = None   # search in other languages, when that model is installed (scanner/mclip.py)
+        try:
+            from scanner import mclip
+            if mclip.models_dir():
+                self.multi = mclip.Encoder(mclip.models_dir())
+        except Exception as e:  # noqa: BLE001
+            log("multilingual search model not loaded: %s" % e)
         self._img = threading.local()
         self.lock = threading.Lock()
 
@@ -143,6 +150,12 @@ class Engine:
             v = self._norm(self.text_net.forward())
         if v is None:
             raise ValueError("empty text")
+        if self.multi is not None:
+            # both models put English in the same place (they agree ≥ 0.96); in other languages CLIP's English-only
+            # text model drifts (≤ 0.92 in tests), so the multilingual one is used there
+            m = self.multi.embed(s)
+            if float(m @ v) < 0.95:
+                return m
         return v
 
 

@@ -1,7 +1,7 @@
 ---
 title: Windows and Linux (the Python scanner), and iPhone import
 summary: How VisView runs on Windows and Linux — the Python scanner that writes the same index as the Mac scanner, the OpenCV YuNet/SFace face models and how their scores were mapped onto Apple's scale, offline place names, what is Mac-only, the launcher and CI — and how photos come in from an iPhone by cable (Mac app, ImageCaptureCore) or Wi-Fi phone backup (any system); search by description, subject cut-out and auto-straighten off the Mac.
-keywords: windows, linux, clip, onnx, search by description, isnet, u2net, cut-out, select subject, horizon, auto-straighten, geonames, towns, phone backup, immich, cross-platform, python scanner, scanner/facegroups.py, opencv, yunet, sface, face models, calibration, visview.py, requirements, recycle bin, trash, iphone, import, usb, cable, imagecapturecore, wifi upload, qr code, ledger, ci, github actions
+keywords: windows, linux, clip, multilingual, translation, ocr, paddleocr, family sharing, shared link, browse library, locked folder, onnx, search by description, isnet, u2net, cut-out, select subject, horizon, auto-straighten, geonames, towns, phone backup, immich, cross-platform, python scanner, scanner/facegroups.py, opencv, yunet, sface, face models, calibration, visview.py, requirements, recycle bin, trash, iphone, import, usb, cable, imagecapturecore, wifi upload, qr code, ledger, ci, github actions
 ---
 
 # Windows and Linux, and iPhone import (13 Dec 2026)
@@ -55,9 +55,18 @@ All run with OpenCV's DNN module (no extra packages), and their models download 
   It was tuned on 64 photos against Vision to make no wrong correction: it levels horizons, buildings and tables and leaves
   snapshots without such lines alone. Vision's learned detector also catches those. GeoCalib-style models would need
   PyTorch, which is too heavy for this app.
+- **Text in photos** (`scanner/ocr.py`; about 21 MB): PaddleOCR PP-OCRv5 mobile detection + recognition (Apache-2.0, the
+  official ONNX exports; the pre- and post-processing follows PaddleOCR and RapidOCR, as Immich does). Photos are read at
+  1600 px; text with confidence under 0.85 or shorter than 2 characters is dropped. About 0.12 s per photo with text.
+  Compared with Apple's on 8 real photos it finds the same text with slightly lower recall.
+- **Search in other languages** (`scanner/mclip.py`; about 540 MB): sentence-transformers' clip-ViT-B-32-multilingual-v1
+  (Apache-2.0), trained to put a sentence in 50+ languages where CLIP ViT-B/32 puts the English one, so it searches the
+  index as it is. Both models embed every query; when they agree (≥0.95: English) CLIP's own is used, otherwise the
+  multilingual one. In tests, Spanish/German/French/Japanese queries found 6–8 of English's top 8. On the Mac the query
+  is translated to English by Apple's Translation framework (macOS 26+, installed languages only; `toEnglish` in Clip.swift).
 
 ## Mac-only
-Things and text in photos, the nudity check, pets, AI editing and the Contacts sync use Apple frameworks or Core ML.
+Things in photos (labels), the nudity check, pets, AI editing and the Contacts sync use Apple frameworks or Core ML.
 On Windows/Linux the Smart features section says so; the commands answer "not available" and the pages that use them
 show nothing rather than failing.
 
@@ -65,7 +74,7 @@ show nothing rather than failing.
 - `python -m pip install -r requirements.txt`, then `python visview.py` (or double-click `VisView.bat` / run `visview.sh`).
   It asks for the photos folder once (`--choose` for another) and opens the browser.
 - `tests/smoke_python.py` makes a small library of generated pictures and checks the scanner and server end to end; it is
-  what `.github/workflows/ci.yml` runs on Windows, Linux and macOS, Python 3.9 and 3.12.
+  what `.github/workflows/ci.yml` runs on Windows, Linux and macOS, Python 3.9 (3.10 on Linux) and 3.12.
 
 ## iPhone import (plugins/phoneimport.py, mac/PhoneImport.swift)
 - **Cable, Mac app.** Settings › iPhone › "Import automatically when an iPhone is connected" (pref `iphoneImport`) or
@@ -90,3 +99,8 @@ show nothing rather than failing.
     the page says so, so you can free space yourself.
 - The import folder ("iPhone" unless changed) is inside the photos folder, so imported photos are ordinary files there.
   The ledger is `phone-import.json` in the library's store.
+- **Browse and share over Wi-Fi** (`plugins/sharing.py`, on the same listener). A phone's page links to `/u/<key>/lib`: the
+  timeline, newest first, by month, with a year picker. Album ⋯ › *Share with family…* makes `/s/<token>` (optional
+  password: PBKDF2, a cookie for 30 days; optional expiry; downloads on/off), listed in Settings › iPhone with Stop sharing.
+  Thumbnails, previews and originals are relayed from the app's own server, so HEIC is converted and the locked folder is
+  respected; Hidden, archived (library view) and deleted photos are never reachable, and a link only reaches its album.

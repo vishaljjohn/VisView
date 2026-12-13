@@ -8,9 +8,12 @@ own folder.
 
 - **macOS** (the full app): a native Mac app using Apple's on-device face recognition, image understanding and maps.
 - **Windows and Linux**: the same app in your browser, with open face recognition models (OpenCV YuNet + SFace).
-  Open models do search by description and select subject there; text in photos and AI editing are Mac-only (`docs/cross-platform.md`).
+  Open models do search by description (in 50+ languages), text in photos and select subject there; AI editing is Mac-only (`docs/cross-platform.md`).
 
-MIT licence. Third-party code, models and data, and their licences: `CREDITS.md`.
+![VisView's timeline: photos grouped by month and day, with the sidebar of collections](docs/screenshot.jpg)
+
+MIT licence. Inspired by [Immich](https://github.com/immich-app/immich) (not a fork: no Immich code is included) and
+Google Photos. Third-party code, models and data, and their licences: `CREDITS.md`.
 
 ## Install
 
@@ -36,7 +39,9 @@ Settings › People (two open models, about 39 MB, downloaded once). Optional: `
 video format; `pip install rawpy` reads camera raw files.
 
 **Phones**: Settings › iPhone. Mac: import by cable, automatically. Anywhere: *Add a phone* for Immich-style **Wi-Fi
-backup** with no app: scan the code, pick photos (even all); ones already in the library are skipped, nothing is stored twice.
+backup** with no app (scan the code, pick photos, even all; nothing is stored twice) and **Browse your photos**: the whole
+timeline on the phone. **Family sharing**: album ⋯ › *Share with family…* makes a view-only link for your home Wi-Fi,
+with an optional password and expiry; Hidden photos are never shown. Details: docs/cross-platform.md.
 
 ## The Mac app
 
@@ -45,10 +50,8 @@ backup** with no app: scan the code, pick photos (even all); ones already in the
 - **Back and forward** like a browser: the ‹ › buttons, ⌘[ ⌘], a two-finger swipe, or the mouse's side buttons.
 - **Quitting doesn't stop a scan**: it carries on in the background and the app picks it up when reopened.
 - Where the index lives: in the folder registered for that photos folder, else an existing `_FaceGroups` folder inside it,
-  otherwise `~/Library/Application Support/VisView/Libraries/`, so nothing is added to the photos folder. Settings shows it.
-  Log: `~/Library/Logs/VisView.log`.
-- `mac/build_app.sh` makes `dist/VisView.app`; `--install` also copies it next to this folder (only if
-  `tests/run_tests.py` passes on the new build) with a shortcut on the Desktop.
+  otherwise `~/Library/Application Support/VisView/Libraries/`. Settings shows it. Log: `~/Library/Logs/VisView.log`.
+- `mac/build_app.sh` makes `dist/VisView.app`; `--install` also copies it next to this folder if the tests pass.
 
 ## Using the app
 
@@ -84,7 +87,8 @@ It looks and works like Google Photos. Press **?** anywhere for the keyboard sho
   and **how many photos matched**. Suggestions forgive typos in names ("smah" → *Did you mean* Sam) and offer a
   person and a thing together ("sam beach" → *Sam Lee + beach · 7 photos*).
 - **Search by description** (turn on in Settings): "dog on a beach", "birthday cake" even when nothing is labelled;
-  `beach + sunset - people` combines; Strict / Balanced / Loose.
+  `beach + sunset - people` combines; Strict / Balanced / Loose. **In other languages** too ("perro en la playa"):
+  translated on the Mac (macOS 26+), or a multilingual model on Windows/Linux (Settings › Smart features).
 - **Search with a photo**: drop or paste one anywhere to find look-alikes *and* who is in it. In the viewer, press **S**
   (or ⋮ › *Search this area*) and drag a box around something to find other photos with it.
 - **Ask questions** in the search box, answered from your library on your Mac: "how many photos of Sam in 2024",
@@ -126,10 +130,14 @@ It looks and works like Google Photos. Press **?** anywhere for the keyboard sho
 
 - **Albums**: select photos › *Add to album*. An album's **✨ Suggestions** shows photos that look like the ones in it.
   Albums only exist inside the app: files are never moved or copied.
+- **Stars and captions**: keys **1–5** in the viewer (0 clears) or the ★ in Info, where you can also add a caption
+  (searchable); *Rated* lists them. Optional (Settings › Library): write them, and your date and place fixes, to
+  `.xmp` sidecar files that Lightroom, digiKam and Immich read; ratings and captions in existing sidecars are read in.
 - **Delete, move, rename**: **⌫** in the viewer or select › *Delete*. Items go to **Recently deleted** and the Mac's Trash,
   with *Undo*; *Delete permanently* always asks first. Removing an edited copy (or *Revert to original*) goes there too. *Move to…* and *Rename…* change the file; faces, albums and favourites follow.
 - **Hidden** (🔒): right-click a photo (or several selected) › *Hide*, select › *🔒 Hide*, or ⋮ › *Hide* in the viewer. Hidden
-  photos disappear from everything else (search, people, memories, counts) and the Hidden page needs Touch ID in the Mac app (it locks again as soon as you leave it).
+  photos disappear from everything else (search, people, memories, counts, shared links) and the Hidden page needs Touch ID in the Mac app (it locks again as soon as you leave it).
+  **Set a PIN** there to make it a locked folder: nothing of those photos is served, in the app or any browser, until the PIN is entered.
   The files stay where they are. **Nudity check**: every scan checks new photos on your Mac (two small open models in `models/` must
   agree); flagged ones are hidden automatically and a popup / Mac notification asks you to review them under Hidden ›
   *Needs review* (blurred until you hover): *Keep hidden* or *Show in library*. Turn it off there. Details: docs/hidden-photos.md.
@@ -211,10 +219,7 @@ Tested on a Mac with real photos (FLUX.2 Klein 4B, 8-bit). Each request makes tw
   next to him stay exactly as they were. Without a name, "make the man smile" can spread to others.
 - **Paint a small area for detail**: a painted area is edited close up, then put back. A sign a few pixels tall that
   couldn't be changed before now reads "HELLO SAM" (one of the two versions was clean, the other had a garbled word).
-- **Restore**: very dark photos are brightened before the AI sees them, so it restores what is there instead of guessing.
-  Still check faces closely in very blurry photos; lower the strength or keep the original if something looks off.
-- Subtle changes (a smile, a word) are kept even when they cover a tiny part of the photo; a version that comes back
-  truly unchanged is hidden, and the app says so if nothing changed.
+- **Restore**: very dark photos are brightened first so it restores what is there; check faces in very blurry photos.
 
 ## Where things come from
 
@@ -236,8 +241,8 @@ Tested on a Mac with real photos (FLUX.2 Klein 4B, 8-bit). Each request makes tw
 - **Places**: GPS from the photo/video › Google Takeout JSON (`geoData`), with names looked up through Apple Maps
   (one lookup per ~1 km area, cached; needs internet once). Photos without GPS borrow the place of your photos taken
   within about an hour (marked *estimated*; files are never changed).
-- **Things and text**: Apple's Vision image classifier (about 1,300 kinds of things) and on-device text recognition, run after
-  faces are grouped (`content` step). Only photos that contain text are read, so it is quick (~25 files/s once thumbnails exist).
+- **Things and text**: Apple's Vision classifier (about 1,300 kinds of things) and text recognition (`content` step); on
+  Windows/Linux, PaddleOCR (PP-OCRv5) reads the text.
 - **Colours**: worked out from the thumbnails (`colors` step, about 10 s for 20,000 photos): the share of the picture in
   each of 12 colours, with the middle counting double; skin tones are kept out of red and orange.
 - **People names**: your names, plus suggestions from the `people` tags in the Google Takeout JSON.
@@ -280,10 +285,7 @@ python3 tests/run_tests.py   # check that everything still works (about 2 minute
 python3 server.py --export   # only rewrite export/*.json
 ```
 
-To start over completely, quit the app and delete the `data` folder (this also forgets the names you gave).
-Deleting the app and this folder entirely removes VisView. Your photos are unaffected either way.
-
-The `Duplicates` folder is ignored.
+To start over, quit and delete the `data` folder (this forgets your names too). Your photos are unaffected either way.
 
 **Moving or renaming photos is fine**: on the next scan, a file that disappeared and a new file with the same size and date
 are recognised as the same photo, so its faces, names, things/text, favorites and albums move with it and nothing is
@@ -294,6 +296,5 @@ it indexes everything next to it and below. A first-run screen shows the scan's 
 Everything works offline (the map library and an offline world map are bundled; map tiles you have looked at are kept for offline use; only new map areas and the one-time place-name lookup use the internet). The offline map's countries and cities are from [Natural Earth](https://www.naturalearthdata.com/) (public domain); map tiles: © OpenStreetMap contributors, Esri World Imagery, OpenTopoMap.
 
 Design notes: grouping uses nearest-neighbour label propagation over 128-number face prints. Very blurry faces (tiny faces in old low-resolution videos) only join a person when they closely match one of that person's clear faces, so they can't pile up into a mixed "blurry stranger" group; the rest wait under *Unnamed faces*. On every regroup, a face only keeps its previous person if it closely resembles another face of that person, and a person's average face only pulls in faces that also resemble one of their clear faces; this stops look-alike "generic" groups (e.g. different middle-aged men with glasses) from growing. Groups that re-form keep their old id, so covers, hidden people and answers stay attached. Faces you confirmed
-are fixed, rejections are never undone, and groups keep their name by majority vote of previous owners. Several ideas
-(sticky identities, merge suggestions, "needs naming") were borrowed from the MIT-licensed
-[Facet](https://github.com/ncoevoet/facet) project.
+are fixed, rejections are never undone, and groups keep their name by majority vote of previous owners. Ideas borrowed
+from other projects: `CREDITS.md`.

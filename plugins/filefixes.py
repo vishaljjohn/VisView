@@ -123,6 +123,14 @@ def fix(c, body):
     c.execute("DELETE FROM file_fixes WHERE taken IS NULL AND lat IS NULL")   # chosen but nothing set
     n = _apply(c, [r[0] for r in rows])
     c.commit()
+    try:   # the XMP sidecars, when that setting is on (plugins/ratings.py)
+        from plugins import ratings
+        if ratings.settings().get("xmp"):
+            for r in rows:
+                ratings.sync_sidecar(c, r[0], (["taken"] if body.get("taken") is not None or body.get("shift") is not None else []) +
+                                     (["gps"] if body.get("lat") is not None else []))
+    except Exception as e:  # noqa: BLE001
+        print("xmp:", e)
     if new_loc:
         _name_places()
     return {"ok": True, "n": len(rows), "changed": n}

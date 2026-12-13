@@ -152,7 +152,12 @@ do {
         case "index":
             try runClipIndex(paths, models: mdir, everything: CommandLine.arguments.contains("--all"))
             let prog = Progress(paths.progress); prog.phase = "Done"; prog.write(force: true, finished: true)
-        case "serve": try runClipServe(paths, models: mdir)
+        case "serve":   // on its own thread: Apple's Translation (other-language searches) needs the main thread free
+            Thread {
+                do { try runClipServe(paths, models: mdir) } catch { log("\(error)"); exit(1) }
+                exit(0)
+            }.start()
+            dispatchMain()
         case "text":
             guard let t = CommandLine.arguments.last, CommandLine.arguments.count > 4 else { exit(2) }
             try runClipText(models: mdir, text: t)

@@ -204,6 +204,18 @@ def _serve():
     return p
 
 
+def restart_search():
+    """stop the search process so the next search starts a fresh one (e.g. after the multilingual model is installed)"""
+    with _clip_lock:
+        p = _clip.get("proc")
+        if p is not None:
+            try:
+                p.kill(); p.wait(timeout=2)
+            except Exception:
+                pass
+            _clip["proc"] = None
+
+
 def clip_query(req):
     """one request to the search engine: {"terms":[{"text"|"image"|"file":…, "w":1}], "limit", "min", "ids"}"""
     if not clip_installed():

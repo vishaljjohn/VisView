@@ -451,6 +451,71 @@ def watch_checks(tmp):
             check("A removed phone's link stops working", gone)
             led = a.post("/api/phone/ledger", {"keys": ["a|1|2"]})
             check("The cable import's ledger answers", led.get("folder") == "iPhone" and led.get("have") == [], led)
+
+        print("Ratings, captions, XMP, locked folder, family sharing")
+        ph = a.get("/api/photos?limit=5")["items"]
+        f0, f1 = ph[0], ph[1]
+        a.post("/api/meta", {"files": [f0["id"]], "rating": 4})
+        a.post("/api/meta", {"files": [f0["id"]], "caption": "Zanzibar sunset picnic"})
+        m = a.get("/api/meta/%d" % f0["id"])
+        check("A rating and a caption are kept", m.get("rating") == 4 and m.get("caption") == "Zanzibar sunset picnic", m)
+        rated = a.get("/api/photos?rating=4")
+        check("Rated lists photos by stars (and its scrubber agrees)", [x["id"] for x in rated["items"]] == [f0["id"]]
+              and sum(x["n"] for x in a.get("/api/scrub?rating=4")["months"]) <= 1, rated)
+        check("Search finds words in captions", f0["id"] in [x["id"] for x in a.get("/api/photos?q=zanzibar")["items"]])
+        xmp = os.path.join(lib, *f0["path"].split("/")) + ".xmp"
+        check("No XMP file is written while that setting is off", not os.path.exists(xmp))
+        a.post("/api/meta/settings", {"xmp": True})
+        a.post("/api/meta", {"files": [f0["id"]], "rating": 5})
+        xs = open(xmp, encoding="utf-8").read() if os.path.exists(xmp) else ""
+        check("With it on, the rating and caption go into an XMP sidecar", 'xmp:Rating="5"' in xs and "Zanzibar" in xs, xs[:300])
+        a.post("/api/meta/settings", {"xmp": False})
+        os.remove(xmp) if os.path.exists(xmp) else None
+        a.post("/api/private/add", {"files": [f1["id"]]})
+        a.post("/api/locked/pin", {"pin": "13579"})
+        def code(p, cookie=None):
+            req = urllib.request.Request(a.base + p, headers={"Cookie": cookie} if cookie else {})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    return r.status
+            except urllib.error.HTTPError as e:
+                return e.code
+        check("With a PIN, a hidden photo's thumbnail, preview and details are refused",
+              [code("/thumb/%d" % f1["id"]), code("/preview/%d" % f1["id"]), code("/api/file/%d" % f1["id"])] == [404] * 3)
+        check("…and the Hidden list is empty until unlocked", a.get("/api/photos?private=1").get("locked") is True)
+        check("A wrong PIN is refused", "error" in a.post("/api/locked/unlock", {"pin": "00000"}))
+        req = urllib.request.Request(a.base + "/api/locked/unlock", data=b'{"pin":"13579"}', method="POST",
+                                     headers={"Origin": a.base, "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            ck = (r.headers.get("Set-Cookie") or "").split(";")[0]
+        check("The right PIN unlocks it", code("/thumb/%d" % f1["id"], ck) == 200 and code("/thumb/%d" % f0["id"]) == 200, ck)
+        check("Removing the PIN needs the PIN", "error" in a.post("/api/locked/pin/remove", {"pin": "1"})
+              and a.post("/api/locked/pin/remove", {"pin": "13579"}).get("ok"))
+        alb = a.post("/api/album/new", {"name": "Shared", "files": [f0["id"], f1["id"]]})
+        sh = a.post("/api/shares/add", {"album": alb["id"], "password": "family"})
+        url = next((x["url"] for x in sh.get("shares", []) if x["id"] == sh.get("added")), None) or ""
+        su = urllib.parse.urlsplit(url)
+        sb = "http://127.0.0.1:%d%s" % (su.port or 0, su.path)
+        def lan(p, data=None, cookie=None):
+            req = urllib.request.Request(sb + p, data=data, method="POST" if data else "GET", headers={"Cookie": cookie} if cookie else {})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    return r.status, r.headers.get("Set-Cookie"), r.read()
+            except urllib.error.HTTPError as e:
+                return e.code, None, b""
+        check("A family link is made", "/s/" in url, sh)
+        check("Its photos need the password", lan("/list")[0] == 401 and lan("/auth", b'{"password":"x"}')[0] == 403)
+        st_, sck, _ = lan("/auth", b'{"password":"family"}')
+        sck = (sck or "").split(";")[0]
+        st_, _, body = lan("/list", cookie=sck)
+        ids = [x["id"] for x in json.loads(body or b"{}").get("items", [])]
+        check("With it, the album shows, but never a hidden photo", ids == [f0["id"]], ids)
+        check("Its photos are served; other photos and hidden ones are not",
+              lan("/t/%d" % f0["id"], cookie=sck)[0] == 200 and lan("/t/%d" % f1["id"], cookie=sck)[0] == 404
+              and lan("/t/%d" % ph[2]["id"], cookie=sck)[0] == 404)
+        a.post("/api/shares/remove", {"id": sh.get("added")})
+        check("Stopping sharing ends the link", lan("/list", cookie=sck)[0] == 404)
+        a.post("/api/private/remove", {"files": [f1["id"]]})
         a.post("/api/phone/wifi", {"on": False})
     finally:
         srv.terminate()

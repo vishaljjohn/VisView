@@ -68,7 +68,7 @@ function monthKey(it) { const d = dateOf(it.taken); return d ? `${d.getFullYear(
 
 // ------------------------------------------------------------------ shared state
 /** extension points for feature files: PAGES['name'] = async (q, seg) => {} for #/name; VIEWER_MENU / SEL_ACTIONS: functions returning menu items */
-const PAGES = {}, VIEWER_MENU = [], SEL_ACTIONS = [];
+const PAGES = {}, VIEWER_MENU = [], SEL_ACTIONS = [], INFO_ROWS = [], ALBUM_MENU = [];   // ALBUM_MENU: fn(album) -> [[label, fn]]   // INFO_ROWS: plugins add to the viewer's Info panel: fn(file, box)
 const S = { people: null, grids: [], stats: null, route: '', restoreScroll: null, selection: null };
 
 async function getPeople(force) {
@@ -626,6 +626,7 @@ function renderInfo(p) {
   p.innerHTML = `<div class="vp-head"><button class="icon-btn" data-close>✕</button><span>Info</span></div>
   <div class="vp-body">
     ${f.gp_desc ? `<div style="margin:4px 0 6px;font-size:15px">${esc(f.gp_desc)}</div>` : ''}
+    <div data-inforows></div>
     <div class="vp-k">People<button class="icon-btn" data-edit title="Edit faces">✎</button></div>
     ${faces.length ? `<div class="vp-faces">${faces.map(x => `<div class="vp-face" data-face="${x.id}" data-p="${x.person_id || ''}">${faceTools(x)}<img src="${faceURL(x.id)}"><div>${esc(x.label || 'Add name')}</div></div>`).join('')}</div>`
       : `<div class="vp-det" style="margin:0"><span class="s">No faces found. <a href="#" data-add>Add a face</a></span></div>`}
@@ -641,6 +642,8 @@ function renderInfo(p) {
     ${f.text ? `<div class="vp-det"><span class="ic">¶</span><div style="min-width:0"><div class="ocr">${esc(f.text)}</div><div class="s">Text in this photo · <a href="#" data-copytext>Copy</a></div></div></div>` : ''}
   </div>`;
   $('[data-close]', p).onclick = () => { V.panel = null; renderPanel(); };
+  const rowsBox = $('[data-inforows]', p);
+  INFO_ROWS.forEach(fn => { try { fn(f, rowsBox); } catch (e) { console.error(e); } });
   $('[data-edit]', p).onclick = () => { V.panel = 'edit'; renderPanel(); };
   const add = $('[data-add]', p); if (add) add.onclick = e => { e.preventDefault(); startDraw(); };
   $('[data-finder]', p).onclick = e => { e.preventDefault(); post('/api/reveal', { id: f.id }); };
@@ -960,6 +963,7 @@ async function pageAlbum(id) {
   $('#aMenu').onclick = e => showMenu(e.currentTarget, [
     ['Rename album', rename],
     ['Export / Share album…', () => exportPhotos({ album: a.id, title: a.name })],
+    ...ALBUM_MENU.flatMap(f => f(a) || []),
     ['Delete album', async () => {
       if (!await confirmDialog('Delete album?', `“${esc(a.name)}” will be removed. The photos themselves stay where they are.`, 'Delete', true)) return;
       await post('/api/album/delete', { id: a.id }); toast('Album deleted'); location.hash = '#/albums';
@@ -1021,7 +1025,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 async function setupScrubber(grid, base) {
   const sc = $('#scrubber');
   let months;
-  try { months = (await api('/api/scrub?' + qs({ kind: base.kind, noarchive: base.noarchive, collection: base.collection, person: base.person, fav: base.fav, album: base.album }))).months.filter(m => m.y); } catch (e) { return; }
+  try { months = (await api('/api/scrub?' + qs({ kind: base.kind, noarchive: base.noarchive, collection: base.collection, person: base.person, fav: base.fav, album: base.album, rating: base.rating }))).months.filter(m => m.y); } catch (e) { return; }
   if (grid.dead || months.length < 2) return;
   if (!document.body.classList.contains('has-scrubber')) { document.body.classList.add('has-scrubber'); grid.layout(); }   // re-lay out inside the narrower page
   sc.hidden = false;

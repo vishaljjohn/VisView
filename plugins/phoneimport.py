@@ -21,7 +21,8 @@ POST /api/phone/devices/add {name}              a new phone and its private link
 POST /api/phone/devices/remove {id}
 POST /api/phone/ledger {keys: [...]}            which device keys are already imported (the Mac app's cable import)
 POST /api/phone/imported {keys: [...], files: [...]}  record a cable import; starts a scan
-On the phone's link (/u/<key>): GET page · GET info · POST check {files: [{n, s, m}]} · POST file?name&mtime&album"""
+On the phone's link (/u/<key>): GET page · GET info · POST check {files: [{n, s, m}]} · POST file?name&mtime&album
+  · GET lib/… browse the library (plugins/sharing.py). The same listener serves family-sharing links (/s/<token>/…)."""
 import hashlib
 import http.server
 import json
@@ -216,11 +217,12 @@ input[type=file]{display:none}.opt{margin:8px auto;max-width:420px;text-align:le
 <label class="go">Choose photos &amp; videos<input id="f" type="file" multiple accept="image/*,video/*"></label>
 <div class="opt">Add to an album (optional)<input id="alb" list="albs" placeholder="e.g. Summer trip" autocomplete="off"><datalist id="albs"></datalist></div>
 <div class="bar"><i id="b"></i></div><div id="st"></div><div id="again"></div>
+<p><a href="" id="lib" style="color:#8ab4ff">Browse your photos ›</a></p>
 <small>Select everything you like, even all of your photos: ones already in VisView are recognised and skipped before anything is sent.
 Keep this page open (and the screen on) until it says Done. Tip: Share › Add to Home Screen keeps this page one tap away.
 Nothing on your phone is changed.</small>
 <script>
-const B=location.pathname.replace(/\\/$/,''),$=id=>document.getElementById(id),st=$('st'),bar=$('b'),alb=$('alb');
+const B=location.pathname.replace(/\\/$/,''),$=id=>document.getElementById(id),st=$('st'),bar=$('b'),alb=$('alb');$('lib').href=B+'/lib';
 alb.value=localStorage.getItem('vvAlbum')||'';alb.onchange=()=>localStorage.setItem('vvAlbum',alb.value);
 const mb=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':(b/1e6).toFixed(b<1e7?1:0)+' MB',sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function info(){try{const j=await (await fetch(B+'/info')).json();$('who').textContent=`${j.name} · ${j.count} backed up`+(j.last?` · last ${new Date(j.last*1000).toLocaleDateString()}`:'');
@@ -274,9 +276,13 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 return did, parts
         return None, parts
 
+    _cookie = None
+
     def _send(self, code, body, ctype="application/json"):
         b = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
+        if self._cookie:   # a family link's password was right (plugins/sharing.py)
+            self.send_header("Set-Cookie", self._cookie)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(b)))
         self.send_header("Cache-Control", "no-store")
@@ -286,6 +292,15 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         did, parts = self._device()
+        u = urllib.parse.urlsplit(self.path)
+        from plugins import sharing
+        try:
+            if parts and parts[0] == "s":
+                return sharing.lan_share(self, parts, urllib.parse.parse_qs(u.query))
+            if did and parts[2:3] == ["lib"]:
+                return sharing.lan_library(self, did, parts[3:], urllib.parse.parse_qs(u.query))
+        except (BrokenPipeError, ConnectionResetError):
+            return
         if not did or parts[2:] not in ([], ["info"]):
             return self._send(404, b"Not found", "text/plain")
         if parts[2:] == ["info"]:
@@ -318,6 +333,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         did, parts = self._device()
+        if parts and parts[0] == "s":   # a family link's password
+            from plugins import sharing
+            n = int(self.headers.get("Content-Length") or 0)
+            return sharing.lan_share(self, parts, {}, post_body=self.rfile.read(min(n, 4096)))
         if not did or parts[2:] not in (["file"], ["check"]):
             return self._send(404, {"error": "not found"})
         if parts[2:] == ["check"]:

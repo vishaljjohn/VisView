@@ -42,7 +42,12 @@ def main():
         extras.run_colors(p)
         extras.run_features(p)
         extras.run_dupes(p)
+        from scanner import ocr
+        ocr.run_text(p)
         finish(p)
+    elif cmd == "content":
+        from scanner import ocr
+        ocr.run_text(p, everything, int(arg("--limit") or 0) or None)
     elif cmd == "init":
         open_dbs(p)
     elif cmd == "places":
@@ -85,7 +90,7 @@ def main():
         print("%.3f" % extras.horizon(a[2]) if len(a) > 2 else "0")
     elif cmd == "words":
         print(json.dumps({}))
-    elif cmd in ("content", "sensitive", "quality", "moments", "splits", "bodyprints", "faceprints2", "refacethumbs"):
+    elif cmd in ("sensitive", "quality", "moments", "splits", "bodyprints", "faceprints2", "refacethumbs"):
         log("'%s' is only available in the Mac version" % cmd)
     elif cmd == "clip":
         from scanner import clip

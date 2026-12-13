@@ -1,7 +1,7 @@
 ---
 title: Hidden photos and the nudity check
 summary: How hiding works (right-click, selection, viewer menu), and how the automatic nudity check picks photos to hide for review: two open models on the grid thumbnails, thresholds and how they were chosen on contact sheets.
-keywords: hidden, hide, private, nudity, nsfw, sensitive, review, marqo, adamcodd, threshold, notification
+keywords: hidden, hide, private, locked folder, pin, nudity, nsfw, sensitive, review, marqo, adamcodd, threshold, notification
 ---
 
 # Hidden photos and the nudity check (7 Dec 2026)
@@ -10,6 +10,10 @@ keywords: hidden, hide, private, nudity, nsfw, sensitive, review, marqo, adamcod
 - Right-click a photo (or several selected) › *Hide*; selection bar › *🔒 Hide*; viewer ⋮ or right-click › *Hide*.
 - `private_files` (paths) feeds the `edit_hidden` view, so hidden photos drop out of every list, search and count.
   A Live Photo's clip and an original replaced by its edit go along. Files are never moved. Hidden page: Touch ID in the Mac app; it locks again as soon as you leave it (and after 2 min in the background).
+- **Locked folder** (`plugins/locked.py`, after Immich's): *Set a PIN…* on the Hidden page (4–12 digits, PBKDF2-hashed in
+  `locked.json` in the store). Then the server itself refuses a hidden photo's thumbnail, preview, original, edit source,
+  faces and details (404), the Hidden list and the review strip, until the PIN is entered: an HttpOnly cookie that lasts
+  5 minutes after the last request. Five wrong PINs wait 30 s. Forgot it? Delete `locked.json` (the photos are untouched).
 
 ## Nudity check
 - Scanner pass `facegroups sensitive` (src/Sensitive.swift), last step of `all`, so every scan of any library checks new

@@ -2,10 +2,15 @@
   SCHEMA (SQL run at startup), init(ctx), handle_get(path, q, c) -> dict|None, handle_post(path, body, c) -> dict|None,
   handle_file(path) -> (file path, content type)|None (GET of a non-API path, e.g. /playable/<id>.mp4),
   after_scan() (called in the scan thread after every library scan; must return quickly or start its own thread).
-ctx: bin, data, photos, app, export, edit_dir, db(), tdb(), thumb_jpg(id), safe_path(rel), make_preview, person_label, support, code, clip_busy."""
+  blocks(path) -> True to refuse a GET (the locked folder: a hidden photo's files before the PIN is entered).
+ctx: bin, data, photos, app, export, edit_dir, db(), tdb(), thumb_jpg(id), safe_path(rel), make_preview, person_label, support, code, clip_busy.
+REQ (per request thread): .headers (the request's), .cookie (set it to send a Set-Cookie with the JSON reply)."""
 import importlib
 import os
+import threading
 import traceback
+
+REQ = threading.local()
 
 MODULES = []
 for _f in sorted(os.listdir(os.path.dirname(__file__))):
@@ -54,6 +59,18 @@ def handle_file(path):
             if r is not None:
                 return r
     return None
+
+
+def blocked(path):
+    for m in MODULES:
+        if hasattr(m, "blocks"):
+            try:
+                if m.blocks(path):
+                    return True
+            except Exception:
+                traceback.print_exc()
+                return True   # when in doubt, don't show a locked photo
+    return False
 
 
 def after_scan():

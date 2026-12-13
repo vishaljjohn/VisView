@@ -202,7 +202,6 @@ def _trips(P, today, today_seed):
     out = []
     for key, ps in chosen:
         locs = Counter(p["loc"] for p in ps)
-        regs = Counter(p["reg"] for p in ps if p["reg"])
         place = key if (len(locs) > 1 and key) else locs.most_common(1)[0][0]
         d0 = _d(ps[0]["t"])
         title = "%s, %s %d" % (place, _MONTHS[d0.month - 1], d0.year)
