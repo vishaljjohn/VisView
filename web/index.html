@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VisView</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b57d0%27/%3E%3Ccircle cx=%2712%27 cy=%2713%27 r=%273.5%27 fill=%27%23fff%27/%3E%3Cpath d=%27M5 25l7-9 5 6 4-5 6 8z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/web/app.css">
+<link rel="stylesheet" href="/web/editor.css">
+<link rel="stylesheet" href="/web/cleanup.css">
+<link rel="stylesheet" href="/web/look.css">
+<link rel="stylesheet" href="/web/insights.css">
+<!--plugin-css-->
+</head>
+<body>
+<div id="loadbar"></div>
+<header id="top">
+  <button class="icon-btn" id="menuBtn" title="Main menu">☰</button>
+  <a class="brand" href="#/photos"><span class="logo"></span><span>VisView</span></a>
+  <div id="searchWrap">
+    <span class="sicon">⌕</span>
+    <input id="search" type="search" placeholder="Search people, places, things, text in photos…" autocomplete="off" spellcheck="false">
+    <button id="micBtn" type="button" title="Search by voice" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>
+    <div id="suggest" hidden></div>
+  </div>
+  <div class="top-right">
+    <div id="scanPill" title="Library status"><span class="ring"></span><span id="scanText"></span></div>
+    <a class="icon-btn badge-wrap" href="#/review" title="Is this the same person?">☺<span id="reviewBadge" class="badge" hidden></span></a>
+    <button class="icon-btn" id="settingsBtn" title="Settings">⚙</button>
+  </div>
+</header>
+
+<header id="selbar" hidden>
+  <button class="icon-btn" id="selClose" title="Clear selection">✕</button>
+  <span id="selCount">0 selected</span>
+  <div class="grow"></div>
+  <div id="selActions"></div>
+</header>
+
+<nav id="side">
+  <a href="#/photos" data-nav="photos"><span class="ni">▦</span>Photos</a>
+  <a href="#/explore" data-nav="explore"><span class="ni">✦</span>Explore</a>
+  <a href="#/review" data-nav="review"><span class="ni">☺</span>Is this them?<span id="reviewBadge2" class="count" hidden></span></a>
+  <div class="nav-h">Collections</div>
+  <a href="#/people" data-nav="people"><span class="ni">◉</span>People</a>
+  <a href="#/places" data-nav="places"><span class="ni">⌖</span>Places</a>
+  <a href="#/videos" data-nav="videos"><span class="ni">▶</span>Videos</a>
+  <a href="#/thing/documents" data-nav="thing"><span class="ni">▤</span>Documents</a>
+  <a href="#/screenshots" data-nav="screenshots"><span class="ni">▢</span>Screenshots &amp; recordings</a>
+  <a href="#/recent" data-nav="recent"><span class="ni">◷</span>Recently added</a>
+  <a href="#/albums" data-nav="albums"><span class="ni">▣</span>Albums</a>
+  <a href="#/memories" data-nav="memories"><span class="ni">❖</span>Memories</a>
+  <a href="#/life" data-nav="life"><span class="ni">⌇</span>Life timeline</a>
+  <a href="#/pets" data-nav="pets"><span class="ni">🐾</span>Pets</a>
+  <a href="#/favorites" data-nav="favorites"><span class="ni">☆</span>Favorites</a>
+  <a href="#/folders" data-nav="folders"><span class="ni">▤</span>Folders</a>
+  <a href="#/cleanup" data-nav="cleanup"><span class="ni">✧</span>Clean up</a>
+  <a href="#/archive" data-nav="archive"><span class="ni">⊟</span>Archive</a>
+  <a href="#/trash" data-nav="trash"><span class="ni">🗑</span>Recently deleted</a>
+  <div class="grow"></div>
+  <a href="#/settings" data-nav="settings"><span class="ni">⚙</span>Settings</a>
+  <div class="side-foot" id="sideStats"></div>
+</nav>
+
+<main id="main"><section id="view"></section></main>
+<div id="scrubber" hidden></div>
+
+<div id="viewer" hidden>
+  <div class="v-stage">
+    <div class="v-top">
+      <button class="icon-btn round" id="vBack" title="Back (Esc)">←</button>
+      <div class="grow"></div>
+      <button class="icon-btn" id="vFav" title="Favorite (F)">☆</button>
+      <button class="icon-btn" id="vFinder" title="Show in Finder">⇱</button>
+      <a class="icon-btn" id="vOrig" target="_blank" title="Open original">⤓</a>
+      <span class="v-edited" id="vEdited" hidden title="This is an edited version. The original file is unchanged.">Edited</span>
+      <button class="icon-btn" id="vTrash" title="Move to Recently deleted (⌫)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+      <button class="icon-btn v-editbtn" id="vEditPhoto" title="Edit this photo (E)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2.2"/><circle cx="10" cy="12" r="2.2"/><circle cx="18" cy="18" r="2.2"/></svg></button>
+      <button class="icon-btn" id="vEdit" title="Name faces (⇧E)">☺</button>
+      <button class="icon-btn" id="vInfo" title="Info (I)">ⓘ</button>
+      <button class="icon-btn" id="vMore" title="More options">⋮</button>
+    </div>
+    <button class="v-nav v-prev" title="Previous (←)">‹</button>
+    <div class="v-media"></div>
+    <button class="v-nav v-next" title="Next (→)">›</button>
+  </div>
+  <aside class="v-panel" hidden></aside>
+</div>
+
+<div id="modal" hidden><div class="modal-card"></div></div>
+<div id="menu" hidden></div>
+<div id="toast" hidden></div>
+<script src="/web/look.js"></script>
+<script src="/web/app.js"></script>
+<script src="/web/smart.js"></script>
+<script src="/web/files.js"></script>
+<script src="/web/cleanup.js"></script>
+<script src="/web/mac.js"></script>
+<script src="/web/insights.js"></script>
+<script src="/web/export.js"></script>
+<!--plugin-js-->
+<script src="/web/editor-gl.js"></script>
+<script src="/web/editor.js"></script>
+<script src="/web/editor-tools.js"></script>
+<script src="/web/editor-ai.js"></script>
+</body>
+</html>

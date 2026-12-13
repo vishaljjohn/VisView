@@ -1,0 +1,4 @@
+.as-btn { margin-right: 6px; }
+.as-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 55vh; overflow: auto; margin: 10px 0; }
+.as-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; cursor: pointer; outline: 3px solid transparent; transition: outline-color .15s, transform .15s; }
+.as-grid img.on { outline-color: var(--accent); transform: scale(.94); }

@@ -1,0 +1,23 @@
+.modal-card:has(.mt-trim) { width: 760px; }
+.mt-trim { width: 100%; min-width: 0; }
+.mt-vid { width: 100%; max-height: 52vh; background: #000; border-radius: 10px; display: block; }
+.mt-range { padding: 18px 8px 6px; }
+.mt-track { position: relative; height: 38px; background: var(--chip); border-radius: 8px; touch-action: none; }
+.mt-sel { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 35%, transparent); border-top: 3px solid var(--accent); border-bottom: 3px solid var(--accent); pointer-events: none; }
+.mt-h { position: absolute; top: -4px; bottom: -4px; width: 14px; margin-left: -7px; background: var(--accent); border-radius: 5px; cursor: ew-resize; outline: none; box-shadow: var(--shadow); }
+.mt-h::after { content: ''; position: absolute; left: 5px; right: 5px; top: 12px; bottom: 12px; border-left: 1.5px solid var(--accent-text); border-right: 1.5px solid var(--accent-text); }
+.mt-h:focus-visible { outline: 2px solid var(--text); }
+.mt-play { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); opacity: .7; pointer-events: none; }
+.mt-times { display: flex; justify-content: space-between; padding: 8px 4px; font-size: 13px; }
+.mt-note { font-size: 12px; padding: 0 4px 8px; min-height: 18px; }
+.mt-spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: mtspin .8s linear infinite; vertical-align: -2px; }
+@keyframes mtspin { to { transform: rotate(360deg); } }
+.mt-spatial { position: fixed; inset: 0; z-index: 9000; background: #05060a; display: flex; align-items: center; justify-content: center; }
+.mt-sp-msg { color: #ddd; font-size: 15px; }
+.mt-sp-x { position: absolute; top: 14px; right: 18px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.14); color: #fff; font-size: 26px; cursor: pointer; z-index: 2; }
+.mt-sp-x:hover { background: rgba(255,255,255,.26); }
+.mt-sp-stage { position: relative; overflow: hidden; border-radius: 6px; box-shadow: 0 20px 80px rgba(0,0,0,.7); }
+.mt-l { position: absolute; inset: 0; width: 100%; height: 100%; will-change: transform; }
+.mt-sp-hint { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: rgba(255,255,255,.5); font-size: 12px; pointer-events: none; }
+.mt-trim .actions { flex-wrap: wrap; }
+.mt-times { gap: 8px; flex-wrap: wrap; }

@@ -1,0 +1,14 @@
+.pal-wrap { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.35); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; animation: palIn .12s ease-out; }
+@keyframes palIn { from { opacity: 0; } }
+.pal { width: min(620px, 92vw); background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.45); overflow: hidden; }
+.pal-in { width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font-size: 18px; padding: 16px 18px; outline: none; }
+.pal-list { max-height: 52vh; overflow: auto; padding: 6px; }
+.pal-it { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+.pal-it.on { background: var(--chip); }
+.pal-it img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex: none; }
+.pal-i { width: 30px; text-align: center; font-size: 16px; color: var(--muted); flex: none; }
+.pal-l { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pal-sub { color: var(--muted); font-size: 12px; }
+.pal-k { color: var(--muted); font-size: 11px; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+.pal-foot { padding: 8px 14px; border-top: 1px solid var(--line); }
+.pal-empty { padding: 18px; text-align: center; }

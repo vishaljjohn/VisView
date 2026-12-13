@@ -1,0 +1,40 @@
+/* Appearance: forced dark theme, accent colours, Appearance dialog, map heat toggle. (System theme lives in app.css.) */
+:root[data-theme="dark"] {
+  --bg: #131314; --surface: #1b1b1c; --surface2: #232325; --line: #3c3c3f; --text: #e3e3e3; --muted: #a8a8ad;
+  --accent: #a8c7fa; --accent-text: #062e6f; --nav-active: #004a77; --nav-active-text: #c2e7ff;
+  --chip: #2a2b2e; --danger: #f2b8b5; --good: #6dd58c; --sel: #a8c7fa; --hover: rgba(227,227,227,.08);
+  --shadow: 0 1px 3px rgba(0,0,0,.5); color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+/* accents: light values, then dark values */
+:root[data-accent="green"]  { --accent: #146c2e; --sel: #146c2e; --nav-active: #c4eed0; --nav-active-text: #072711; }
+:root[data-accent="purple"] { --accent: #6750a4; --sel: #6750a4; --nav-active: #e8def8; --nav-active-text: #21005d; }
+:root[data-accent="orange"] { --accent: #b3460c; --sel: #b3460c; --nav-active: #ffdbcb; --nav-active-text: #351000; }
+:root[data-accent="pink"]   { --accent: #b0255f; --sel: #b0255f; --nav-active: #ffd9e2; --nav-active-text: #3e001d; }
+:root[data-accent="teal"]   { --accent: #006a6a; --sel: #006a6a; --nav-active: #b8f0ef; --nav-active-text: #002020; }
+:root[data-theme="dark"][data-accent="green"]  { --accent: #6dd58c; --sel: #6dd58c; --accent-text: #00391a; --nav-active: #0f5223; --nav-active-text: #c4eed0; }
+:root[data-theme="dark"][data-accent="purple"] { --accent: #d0bcff; --sel: #d0bcff; --accent-text: #381e72; --nav-active: #4f378b; --nav-active-text: #e8def8; }
+:root[data-theme="dark"][data-accent="orange"] { --accent: #ffb68f; --sel: #ffb68f; --accent-text: #561f00; --nav-active: #7a3000; --nav-active-text: #ffdbcb; }
+:root[data-theme="dark"][data-accent="pink"]   { --accent: #ffb1c8; --sel: #ffb1c8; --accent-text: #5e1133; --nav-active: #8c0f48; --nav-active-text: #ffd9e2; }
+:root[data-theme="dark"][data-accent="teal"]   { --accent: #80d5d4; --sel: #80d5d4; --accent-text: #003737; --nav-active: #004f4f; --nav-active-text: #b8f0ef; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-accent="green"]  { --accent: #6dd58c; --sel: #6dd58c; --accent-text: #00391a; --nav-active: #0f5223; --nav-active-text: #c4eed0; }
+  :root:not([data-theme="light"])[data-accent="purple"] { --accent: #d0bcff; --sel: #d0bcff; --accent-text: #381e72; --nav-active: #4f378b; --nav-active-text: #e8def8; }
+  :root:not([data-theme="light"])[data-accent="orange"] { --accent: #ffb68f; --sel: #ffb68f; --accent-text: #561f00; --nav-active: #7a3000; --nav-active-text: #ffdbcb; }
+  :root:not([data-theme="light"])[data-accent="pink"]   { --accent: #ffb1c8; --sel: #ffb1c8; --accent-text: #5e1133; --nav-active: #8c0f48; --nav-active-text: #ffd9e2; }
+  :root:not([data-theme="light"])[data-accent="teal"]   { --accent: #80d5d4; --sel: #80d5d4; --accent-text: #003737; --nav-active: #004f4f; --nav-active-text: #b8f0ef; }
+}
+
+.ap-row { margin: 14px 0; }
+.ap-row > b { display: block; margin-bottom: 8px; font-weight: 600; }
+.ap-swatches { display: flex; gap: 10px; }
+.ap-sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; outline: 2px solid transparent; outline-offset: 2px; }
+.ap-sw.on { outline-color: var(--text); }
+.ap-range { width: 100%; accent-color: var(--accent); }
+.ap-hint { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.zoom-hud { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: rgba(0,0,0,.72); color: #fff; padding: 6px 14px; border-radius: 16px; font-size: 13px; z-index: 50; pointer-events: none; transition: opacity .3s; }
+.map-mode { position: absolute; top: 10px; right: 10px; z-index: 500; display: flex; background: var(--bg); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
+.map-mode button { border: 0; background: none; padding: 6px 14px; cursor: pointer; font-size: 13px; color: var(--text); }
+.map-mode button.on { background: var(--accent); color: var(--accent-text); }
+.ap-chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--muted); cursor: pointer; }

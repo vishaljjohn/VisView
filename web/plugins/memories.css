@@ -1,0 +1,41 @@
+.memories { gap: 14px; }
+.mem-card { flex: none; width: 180px; height: 270px; border-radius: 16px; overflow: hidden; position: relative; cursor: pointer; background: var(--chip); box-shadow: var(--shadow); }
+.mem-card img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s; display: block; }
+.mem-card:hover img { transform: scale(1.05); }
+.mem-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 50%, rgba(0,0,0,.78)); pointer-events: none; }
+.mem-card .mem-t { position: absolute; left: 12px; right: 12px; bottom: 12px; color: #fff; font-weight: 500; font-size: 16px; line-height: 1.2; z-index: 1; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.mem-card .mem-t small { display: block; font-size: 12px; opacity: .88; font-weight: 400; margin-top: 3px; }
+.mem-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; margin-top: 12px; }
+.mem-grid .mem-card { width: auto; height: 285px; }
+.mem-show { position: relative; height: min(72vh, 720px); border-radius: 18px; overflow: hidden; background: #000; margin-top: 8px; }
+.mem-show img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .9s ease; }
+.mem-show img.on { opacity: 1; }
+.mem-show img.kb { animation: memkb 5.5s ease-out forwards; }
+@keyframes memkb { from { transform: scale(1); } to { transform: scale(1.09) translate(-1%, -1%); } }
+.mem-show .mem-cap { position: absolute; left: 0; right: 0; top: 0; padding: 18px 22px 40px; color: #fff; background: linear-gradient(rgba(0,0,0,.65), transparent); z-index: 2; pointer-events: none; }
+.mem-show .mem-cap b { font-size: 22px; font-weight: 500; display: block; }
+.mem-show .mem-cap span { font-size: 13px; opacity: .85; }
+.mem-show .mem-bars { position: absolute; left: 14px; right: 14px; top: 8px; display: flex; gap: 4px; z-index: 3; }
+.mem-show .mem-bars i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.3); overflow: hidden; cursor: pointer; }
+.mem-show .mem-bars i.done { background: #fff; }
+.mem-show .mem-bars i.cur::after { content: ""; display: block; height: 100%; background: #fff; width: 0; animation: membar 4s linear forwards; }
+.mem-show.paused .mem-bars i.cur::after { animation-play-state: paused; }
+@keyframes membar { to { width: 100%; } }
+.mem-show .mem-nav { position: absolute; top: 0; bottom: 0; width: 18%; z-index: 2; cursor: pointer; border: 0; background: none; color: #fff; font-size: 34px; opacity: 0; transition: opacity .2s; }
+.mem-show:hover .mem-nav { opacity: .75; }
+.mem-show .mem-nav.l { left: 0; } .mem-show .mem-nav.r { right: 0; }
+.mem-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px; margin-top: 18px; }
+.mem-thumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; cursor: pointer; background: var(--chip); }
+.mem-actions { display: flex; gap: 10px; margin: 14px 0 0; align-items: center; flex-wrap: wrap; }
+.mem-bd { display: grid; grid-template-columns: 1fr auto auto; gap: 8px 12px; align-items: center; max-width: 640px; margin-top: 14px; }
+.mem-bd input[type=date] { background: var(--surface2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; }
+.mem-age { list-style: none; padding: 0; margin: 10px 0 0; }
+.mem-age li { padding: 6px 0; }
+
+/* remove a memory: ✕ on the card */
+.mem-card { position: relative; }
+.mem-x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+  background: rgba(0,0,0,.55); color: #fff; font-size: 12px; opacity: 0; transition: opacity .12s; z-index: 2; }
+.mem-card:hover .mem-x, .mem-x:focus { opacity: 1; }
+.mh-row { gap: 10px; margin: 6px 0; }
+.mh-row img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }

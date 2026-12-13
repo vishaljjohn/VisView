@@ -1,0 +1,30 @@
+/* Quick name page (web/plugins/quickname.js) */
+.qn-intro { margin: -4px 0 12px; }
+.qn-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+.qn-card:first-child { border-color: var(--accent); }
+.qn-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.qn-head .grow { flex: 1; }
+.qn-who { display: inline-flex; align-items: center; gap: 8px; }
+.qn-who img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+.qn-faces { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.qn-f { width: 72px; height: 72px; border-radius: 10px; overflow: hidden; cursor: pointer; opacity: .45; outline: 3px solid transparent; outline-offset: -3px; }
+.qn-f.sel { opacity: 1; outline-color: var(--accent); }
+.qn-f img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.qn-g .qn-f { opacity: 1; }
+.qn-cmp { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; }
+.qn-lab { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* the zoom view (⌕ on a face, or Z): the whole photo with the face outlined */
+.qn-f { position: relative; }
+.qn-z { position: absolute; right: 3px; bottom: 3px; width: 24px; height: 24px; border-radius: 50%; border: 0; padding: 0; cursor: zoom-in;
+  background: rgba(0,0,0,.6); color: #fff; font-size: 14px; line-height: 24px; opacity: 0; transition: opacity .12s; }
+.qn-f:hover .qn-z, .qn-f:focus-within .qn-z { opacity: 1; }
+#qnZoom { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.92); display: flex; flex-direction: column; }
+#qnZoom .qz-bar { display: flex; align-items: center; gap: 6px; padding: 10px 14px; color: #ddd; }
+#qnZoom .qz-bar .muted { color: #aaa; }
+#qnZoom .qz-stage { flex: 1; position: relative; overflow: hidden; cursor: grab; touch-action: none; }
+#qnZoom .qz-stage:active { cursor: grabbing; }
+#qnZoom .qz-wrap { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#qnZoom .qz-wrap.anim { transition: transform .35s ease; }
+#qnZoom .qz-wrap img { width: 100%; height: 100%; display: block; user-select: none; }
+#qnZoom .qz-box { position: absolute; border: 2px solid #ffd54a; border-radius: 4px; box-shadow: 0 0 0 9999px rgba(0,0,0,.25); pointer-events: none; }

@@ -1,0 +1,8 @@
+.ask-card { background: var(--surface2); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; margin: 4px 0 16px; box-shadow: var(--shadow); }
+.ask-q { margin-bottom: 4px; }
+.ask-a { font-size: 20px; font-weight: 600; line-height: 1.35; }
+.ask-d { margin-top: 8px; color: var(--muted); line-height: 1.6; }
+.ask-people { margin-top: 12px; }
+.ask-thumbs { display: flex; gap: 6px; margin-top: 12px; overflow-x: auto; }
+.ask-thumbs img { height: 84px; border-radius: 8px; cursor: pointer; flex: none; object-fit: cover; }
+.ask-go { margin-top: 12px; display: inline-block; text-decoration: none; }

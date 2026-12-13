@@ -1,0 +1,3 @@
+.cs-ov { position: fixed; z-index: 2500; cursor: crosshair; background: rgba(0,0,0,.25); touch-action: none; }
+.cs-hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: rgba(0,0,0,.75); color: #fff; padding: 6px 12px; border-radius: 99px; font-size: 13px; pointer-events: none; white-space: nowrap; }
+.cs-box { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0,0,0,.45); border-radius: 4px; pointer-events: none; }

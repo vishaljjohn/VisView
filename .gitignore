@@ -1,0 +1,16 @@
+# VisView: what each computer makes for itself
+data/
+export/
+backups/
+dist/
+bin/
+*.mlmodelc
+library.txt
+settings.json
+ui-prefs.json
+phone-import.json
+__pycache__/
+*.pyc
+.DS_Store
+tests/sample/*
+!tests/sample/README.md

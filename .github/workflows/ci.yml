@@ -1,0 +1,26 @@
+# Runs the cross-platform smoke test (tests/smoke_python.py) on Windows, Linux and macOS for every push and pull request.
+# The Mac app's full suite (tests/run_tests.py) needs a Mac with Xcode and runs from mac/build_app.sh.
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.9", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements.txt
+      - name: Compile every Python file
+        run: python -m compileall -q server.py visview.py osutil.py backup.py cleanup.py exporter.py filemgr.py insights.py smart.py plugins scanner tests
+      - name: Smoke test
+        run: python tests/smoke_python.py
+        env:
+          PYTHONUTF8: "1"

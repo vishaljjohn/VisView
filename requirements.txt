@@ -1,0 +1,7 @@
+# VisView on Windows and Linux (the Mac app needs none of these). Install with:
+#   python -m pip install -r requirements.txt
+numpy>=1.24
+opencv-python-headless>=4.8
+Pillow>=10.0
+pillow-heif>=0.16
+# optional: rawpy (camera raw files: CR2, NEF, ARW…); ffmpeg on the PATH (play and trim any video)

@@ -1,0 +1,39 @@
+{
+  "violations": [
+    {
+      "rule": "md-paragraphs-per-heading",
+      "path": "README.md",
+      "subject": "Using the app",
+      "value": 20,
+      "limit": 12
+    },
+    {
+      "rule": "code-lines",
+      "path": "server.py",
+      "subject": "",
+      "value": 2241,
+      "limit": 1800
+    },
+    {
+      "rule": "comment-run",
+      "path": "mac/PhotoViewerApp.swift",
+      "subject": "// VisView \u2014 the Mac app.",
+      "value": 10,
+      "limit": 6
+    },
+    {
+      "rule": "comment-run",
+      "path": "src/Cluster.swift",
+      "subject": "// Group faces into people.",
+      "value": 9,
+      "limit": 6
+    },
+    {
+      "rule": "comment-run",
+      "path": "web/editor-gl.js",
+      "subject": "/* Photo editor \u2014 the rendering engine (WebGL 2). One shader",
+      "value": 8,
+      "limit": 6
+    }
+  ]
+}
