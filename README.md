@@ -15,6 +15,22 @@ own folder.
 MIT licence. Inspired by [Immich](https://github.com/immich-app/immich) (not a fork: no Immich code is included) and
 Google Photos. Third-party code, models and data, and their licences: `CREDITS.md`.
 
+## How it compares
+
+| | VisView | Immich | Google Photos | Apple Photos |
+|---|---|---|---|---|
+| Setup | Open the app, pick a folder | A server: Docker, Linux recommended, 6 GB+ RAM | Account; upload everything | Import into its library |
+| Your photos | Stay in your folders, never changed | Uploaded into its storage (or a read-only external library) | On Google's servers | Copied into its library (by default) |
+| Works offline, maps included | Yes, with a built-in offline world map | Map needs its online tile server | No | Mostly; maps need internet |
+| Google Takeout dates, places, people | Read directly | Via a separate tool (immich-go) | n/a | No |
+| Faces | Apple's own on the Mac; asks *Is this them?* about unsure ones | Yes | Yes | Yes |
+| Editing | Full editor, cut-out, AI edits on the Mac | Crop and rotate | Full editor and AI | Full editor |
+| Mac, Windows, Linux | All three | Any (as a server) | Web/phone | Mac only |
+
+**Where others are better:** Immich and Google Photos have real phone apps with background backup, several users, and
+access from anywhere; VisView is one person's library on one computer (phones connect over your home Wi-Fi only).
+Ideas taken from Immich, Google Photos, Facet and others are listed in `docs/ideas-from-open-source.md` and `CREDITS.md`.
+
 ## Install
 
 **Download**: the Mac app and a Windows/Linux zip are on the [Releases page](https://github.com/vishaljjohn/VisView/releases/latest), with steps.
@@ -154,7 +170,10 @@ It looks and works like Google Photos. Press **?** anywhere for the keyboard sho
   Click the photo to see the untouched original, click again to keep editing. *Revert to original* starts over;
   **← Back** (or Esc) leaves, asking only if there are unsaved changes. *Save* keeps the original file; *Save as copy* adds one.
 - **AI editing** (optional download, ~10 GB, on your Mac only): describe a change, remove things or people, restore old photos.
-  See *What the AI can and can't do* below. Settings › *Uninstall AI editing* frees the space and keeps every photo and edit.
+  Settings › *Uninstall AI editing* frees the space and keeps every photo and edit. Tested on real photos (FLUX.2 Klein 4B):
+  ~3 min a request, two versions to pick from, only the changed part blended back at full resolution. Very good at light
+  ("golden hour"), styles, adding or removing things and people, and small changes ("make Sam smile" changes only Sam).
+  Big changes ("make it snow") can re-imagine the scene; paint an area to keep a change small.
 - **Enhance** (optional download, ~820 MB, runs on your Mac): *Unblur faces* (GFPGAN) and *Add colour* to black-and-white
   photos (DDColor) as editor layers with a strength slider; Fix › *Erase* then uses LaMa for clean fills
   (about 0.6 s a stroke: the model stays loaded while you edit and is closed after 5 idle minutes); *2×/4× bigger*
@@ -203,23 +222,6 @@ It looks and works like Google Photos. Press **?** anywhere for the keyboard sho
 - **Quick name**: ⌕ on a face (or Z) shows the whole photo, zoomed to the face, to see who it is.
 - **Edit date & time / Edit location** (✎ in Info, ⋯ menu, or selected photos; several dates shift together): place search
   or a click on the map. Index only (files untouched), kept through rescans and backups, *Undo* in Info. docs/settings-and-memory.md.
-
-### What the AI can and can't do
-
-Tested on a Mac with real photos (FLUX.2 Klein 4B, 8-bit). Each request makes two versions to choose from.
-
-- **Speed and space**: about 2½–3½ minutes per request (the first one also loads the model); ~10 GB on disk.
-  The AI works on a ~1024-pixel copy, but only the changed part is blended back, so the rest keeps full resolution.
-- **Very good at**: light and mood ("golden hour" kept every face and cast real shadows), styles ("watercolor painting"),
-  adding things ("a golden retriever sitting in the foreground" looked real), removing people or objects (two people in
-  the background disappeared and the wall and door were filled in), and small expression changes ("make him smile").
-- **Big changes re-imagine the scene**: "make it snow" added snow beautifully but also invented trees and reshaped the mountains.
-  The app now asks the model to keep the composition, people and faces.
-- **Name someone to change only them**: "make Sam smile" changes only Sam's face (0.5% of the photo); the people
-  next to him stay exactly as they were. Without a name, "make the man smile" can spread to others.
-- **Paint a small area for detail**: a painted area is edited close up, then put back. A sign a few pixels tall that
-  couldn't be changed before now reads "HELLO SAM" (one of the two versions was clean, the other had a garbled word).
-- **Restore**: very dark photos are brightened first so it restores what is there; check faces in very blurry photos.
 
 ## Where things come from
 
@@ -277,9 +279,7 @@ bin/facegroups cluster    # only regroup faces (--threshold 0.80)
 bin/facegroups content    # only recognise things & read text in new files (--all to redo every file, --limit N)
 bin/facegroups colors     # only work out the main colours of new photos (--all to redo every file)
 bin/facegroups features   # only make the image fingerprints for "More like this" (--all to redo every file)
-bin/facegroups things IMG.jpg   # debug: show what is recognised in one image
 bin/facegroups dupes      # only look for duplicates
-bin/facegroups quicknames # only refresh the Quick name suggestions (--eval: accuracy by score)
 python3 server.py         # only open the app
 python3 tests/run_tests.py   # check that everything still works (about 2 minutes; never touches your photos)
 python3 server.py --export   # only rewrite export/*.json
