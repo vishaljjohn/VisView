@@ -17,26 +17,26 @@ Google Photos. Third-party code, models and data, and their licences: `CREDITS.m
 
 ## Install
 
-**Mac** (macOS 14 or later, Apple silicon or Intel). Needs Apple's free Command Line Tools (`xcode-select --install`).
+**Download**: the Mac app and a Windows/Linux zip are on the [Releases page](https://github.com/vishaljjohn/VisView/releases/latest), with steps.
+
+**Mac, from source** (macOS 14 or later, Apple silicon or Intel). Needs Apple's free Command Line Tools (`xcode-select --install`).
 
 ```
 bash mac/make_signing_identity.sh   # once: a local code-signing certificate, so macOS remembers folder permissions
 bash mac/build_app.sh --install     # builds, runs the tests, installs VisView.app next to this folder
 ```
 
-Open **VisView.app** and choose your photos folder (File › Choose Photos Folder… switches any time). Or, without the
-app, double-click `run.command` to use it in your browser.
+Open **VisView.app** and choose your photos folder (File › Choose Photos Folder… switches any time), or double-click `run.command`.
 
-**Windows / Linux** (Python 3.9 or newer):
+**Windows / Linux** (Python 3.9 or newer), in the unzipped folder:
 
 ```
 python -m pip install -r requirements.txt
 python visview.py              # Windows: or double-click VisView.bat · Linux: ./visview.sh
 ```
 
-It asks for your photos folder the first time and opens in your browser. To find faces, press **Install** in
-Settings › People (two open models, about 39 MB, downloaded once). Optional: `ffmpeg` on the PATH plays and trims every
-video format; `pip install rawpy` reads camera raw files.
+It asks for your photos folder once and opens in your browser. For faces, press **Install** in Settings › People (39 MB).
+Optional: `ffmpeg` on the PATH plays every video format; `pip install rawpy` reads camera raw files.
 
 **Phones**: Settings › iPhone. Mac: import by cable, automatically. Anywhere: *Add a phone* for Immich-style **Wi-Fi
 backup** with no app (scan the code, pick photos, even all; nothing is stored twice) and **Browse your photos**: the whole
