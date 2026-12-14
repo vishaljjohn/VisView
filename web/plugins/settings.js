@@ -10,28 +10,70 @@
     if (window.qrcode) return go();
     const sc = document.createElement('script'); sc.src = '/web/vendor/qrcode.js'; sc.onload = go; document.head.appendChild(sc);
   };
-  const SECTIONS = [['lib', 'Library'], ['look', 'Appearance'], ['auto', 'Automation'], ['people', 'People'], ['phone', 'iPhone'], ['ai', 'Smart features'], ['mem', 'Memories'],
-    ['store', 'Map & storage'], ['bk', 'Backups'], ['health', 'Health'], ['adv', 'Advanced'], ['help', 'Help']];
+  // [key, title, icon, what it's for, extra search words]
+  const SECTIONS = [
+    ['lib', 'Library', '▦', 'Your photos folder, scanning for new photos, and what VisView has found.', 'scan rescan folder export json xmp count'],
+    ['look', 'Appearance', '◐', 'Theme, accent colour, photo size and video playback.', 'dark light theme colour color size autoplay'],
+    ['auto', 'Automation', '⟳', 'What VisView does by itself: new photos, login, menu bar, notifications.', 'watch login menu bar notification startup'],
+    ['people', 'People', '☺', 'How faces are grouped and named, people memory and contacts.', 'faces grouping similarity names contacts hide birthdays'],
+    ['phone', 'iPhone', '▯', 'Back up your phone by cable or Wi-Fi, use the Immich app, share with family.', 'phone backup wifi immich tailscale share family link qr'],
+    ['ai', 'Smart features', '✦', 'Search by what\'s in photos, text in photos, and other on-device smarts.', 'clip search ocr text ai model'],
+    ['mem', 'Memories', '❖', 'Memories you removed, to bring them back.', 'on this day memories'],
+    ['store', 'Map & storage', '⌖', 'Disk space used by the index, caches and offline maps.', 'disk space cache map offline optimize'],
+    ['bk', 'Backups', '⛁', 'Copies of your names, albums, favourites and answers.', 'backup restore zip'],
+    ['health', 'Health', '♡', 'Checks that everything is working.', 'problems check status'],
+    ['adv', 'Advanced', '⚙', 'Port, browser access and version.', 'port browser version'],
+    ['help', 'Help', '?', 'How-tos and files that could not be read.', 'help keys shortcuts problems errors']];
   const mb = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : n >= 1e3 ? Math.round(n / 1e3) + ' KB' : n + ' B';
   const sw = (id, on, label, sub, disabled) => `<div class="st-sw"><label><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span>${label}</span></label>${sub ? `<div class="muted small">${sub}</div>` : ''}</div>`;
   const msg = m => inApp() && window.webkit.messageHandlers.app.postMessage(m);
 
   PAGES.settings = async q => {
     const v = view();
-    v.innerHTML = title('Settings') + `<div class="st-nav">${SECTIONS.map(([k, t]) => `<a href="javascript:void 0" data-go="${k}">${t}</a>`).join('')}</div>` +
-      SECTIONS.map(([k, t]) => `<h2 class="sec" id="st-${k}">${t}</h2><div class="panel" id="stp-${k}"><span class="muted">Loading…</span></div>`).join('');
-    $('.st-nav', v).onclick = e => { const a = e.target.closest('[data-go]'); if (a) $('#st-' + a.dataset.go).scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    // like the Mac's System Settings: sections on the left (with a search box), one section at a time on the right
+    v.innerHTML = title('Settings') + `<div class="st-wrap"><nav class="st-side"><input type="search" class="st-find" id="stFind" placeholder="Search settings">
+        ${SECTIONS.map(([k, t, ic]) => `<a href="javascript:void 0" data-go="${k}"><span class="st-ic">${ic}</span>${t}</a>`).join('')}<div class="muted small st-none" hidden>No settings match.</div></nav>
+      <div class="st-body">${SECTIONS.map(([k, t, ic, d]) => `<section class="st-sec" data-k="${k}"><h2 class="sec" id="st-${k}"><span class="st-ic">${ic}</span>${t}</h2><div class="muted st-desc">${d}</div>
+        <div class="panel" id="stp-${k}"><span class="muted">Loading…</span></div></section>`).join('')}</div></div>`;
+    const secs = $$('.st-sec', v), links = $$('.st-side [data-go]', v);
+    const show = k => {
+      if (!SECTIONS.some(x => x[0] === k)) k = 'lib';
+      $('#stFind').value = ''; v.classList.remove('st-searching');
+      secs.forEach(s => s.hidden = s.dataset.k !== k);
+      links.forEach(a => { a.classList.toggle('on', a.dataset.go === k); a.hidden = false; });
+      $('.st-none', v).hidden = true;
+      history.replaceState(null, '', '#/settings?s=' + k); window._stLast = k;
+      scrollTo(0, 0);
+    };
+    window.settingsGo = show;
+    $('.st-side', v).onclick = e => { const a = e.target.closest('[data-go]'); if (a) show(a.dataset.go); };
+    // search: every section whose title, description or contents match, one after another
+    $('#stFind').oninput = e => {
+      const t = e.target.value.trim().toLowerCase();
+      if (!t) return show(window._stLast || 'lib');
+      v.classList.add('st-searching');
+      // words that start with what was typed: in a section's name and keywords first, its whole text only if nothing matched
+      const re = new RegExp('(^|[^a-z0-9])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      let hits = SECTIONS.map(([, ti, , d, kw]) => re.test(ti + ' ' + d + ' ' + kw));
+      if (!hits.some(Boolean)) hits = secs.map(s => re.test(s.textContent));
+      let n = 0;
+      secs.forEach((s, i) => { s.hidden = !hits[i]; links[i].hidden = !hits[i]; links[i].classList.remove('on'); n += hits[i]; });
+      $('.st-none', v).hidden = n > 0;
+    };
+    show((q && q.get && q.get('s')) || window._stLast || 'lib');
     const P = k => $('#stp-' + k, v);
     const [s, st, set, info] = await Promise.all([api('/api/stats?problems=1'), api('/api/status'), api('/api/settings').catch(() => ({})), getInfo()]);
     if (!v.isConnected) return;
 
     // Library
-    P('lib').innerHTML = `${[['photos', 'Photos'], ['videos', 'Videos'], ['faces', 'Faces'], ['people', 'People'], ['named', 'Named'], ['places', 'Places'], ['geotagged', 'With location'], ['review', 'Questions to review']].map(([k, l]) => `<div class="stat"><b>${fmtN(s[k])}</b><span class="muted">${l}</span></div>`).join('')}
-      <div class="row" style="margin-top:10px"><button class="btn filled" data-scan="all">Scan for new photos</button><button class="btn" data-scan="cluster">Regroup faces</button>
-        <button class="btn" data-scan="rescan">Rescan everything…</button><button class="btn" id="stExp">Export JSON</button></div>
-      <div id="stScan" style="margin-top:8px"></div>
-      <div style="margin-top:12px;line-height:1.9"><b>Photos folder:</b> <code>${esc(info.library || '')}</code> <button class="btn" id="stRev">Show in Finder</button>${inApp() ? ' <button class="btn" id="stCh">Change…</button>' : ''}<br>
-        <b>Index &amp; your changes:</b> <code>${esc(info.store || '')}</code><br><span class="muted small">Your photos are only read. Names, albums, favourites and answers live in the index folder; JSON exports go to <code>${esc(info.export || '')}</code>.</span></div>`;
+    P('lib').innerHTML = `<div class="st-stats">${[['photos', 'Photos'], ['videos', 'Videos'], ['faces', 'Faces'], ['people', 'People'], ['named', 'Named'], ['places', 'Places'], ['geotagged', 'With location'], ['review', 'Questions to review']].map(([k, l]) => `<div class="stat"><b>${fmtN(s[k])}</b><span class="muted">${l}</span></div>`).join('')}</div>
+      <div class="st-group"><div class="st-row"><div><b>Scan</b><div class="muted small">New photos are usually picked up by themselves. Regroup after changing face settings; rescan only if something looks wrong.</div></div></div>
+        <div class="row"><button class="btn filled" data-scan="all">Scan for new photos</button><button class="btn" data-scan="cluster">Regroup faces</button><button class="btn" data-scan="rescan">Rescan everything…</button></div>
+        <div id="stScan" style="margin-top:10px"></div></div>
+      <div class="st-group"><div class="st-row"><div class="grow"><b>Photos folder</b><div><code class="st-path">${esc(info.library || '')}</code></div><div class="muted small">Your photos are only read, never changed.</div></div>
+          <div class="row" style="flex:none"><button class="btn" id="stRev">Show in Finder</button>${inApp() ? '<button class="btn" id="stCh">Change…</button>' : ''}</div></div>
+        <div class="st-row"><div class="grow"><b>Index &amp; your changes</b><div><code class="st-path">${esc(info.store || '')}</code></div><div class="muted small">Names, albums, favourites and answers. JSON exports go to <code>${esc(info.export || '')}</code>.</div></div>
+          <div class="row" style="flex:none"><button class="btn" id="stExp">Export JSON</button></div></div></div>`;
     $$('[data-scan]', P('lib')).forEach(b => b.onclick = () => startScan(b.dataset.scan));
     // the scan's progress, kept up to date by the status poll (app.js pollStatus)
     window.onScanStatus = (q, pct) => {
@@ -213,7 +255,5 @@
       <h3 class="st-h">Files that could not be read <span class="muted small">(${fmtN(probs.length)})</span></h3>
       ${probs.length ? `<table class="plain">${probs.slice(0, 200).map(p => `<tr><td>${esc(p.path)}</td><td class="muted">${esc(p.status)}</td><td class="muted">${esc(p.error || '')}</td></tr>`).join('')}</table>${probs.length > 200 ? `<div class="muted small">…and ${probs.length - 200} more</div>` : ''}` : '<span class="muted">None.</span>'}`;
 
-    const go = q && q.get && q.get('s');
-    if (go && $('#st-' + go)) setTimeout(() => $('#st-' + go).scrollIntoView({ block: 'start' }), 300);
   };
 })();

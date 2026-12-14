@@ -489,14 +489,46 @@ table.plain td { border-bottom: 1px solid var(--line); padding: 5px 6px; vertica
 .rv-more { background: var(--chip); display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--muted); }
 
 /* Settings tab (web/plugins/settings.js) */
-.st-nav { position: sticky; top: var(--top); z-index: 5; background: var(--bg); display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 10px; }
-.st-nav a { padding: 5px 12px; border-radius: 999px; background: var(--chip); color: var(--text); font-size: 13px; }
-.st-nav a:hover { background: var(--nav-active); color: var(--nav-active-text); }
-h2.sec[id^="st-"] { scroll-margin-top: calc(var(--top) + 100px); }
-.st-sw { margin: 8px 0 12px; }
-.st-sw label { display: flex; gap: 10px; align-items: center; font-weight: 500; cursor: pointer; }
-.st-sw input { width: 18px; height: 18px; accent-color: var(--accent); }
-.st-sw .muted { margin-left: 28px; }
+.st-wrap { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+.st-side { position: sticky; top: calc(var(--top) + 8px); display: flex; flex-direction: column; gap: 2px; }
+.st-find { width: 100%; box-sizing: border-box; margin-bottom: 10px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 14px; }
+.st-side a { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; color: var(--text); font-size: 14px; }
+.st-side a:hover { background: var(--hover); }
+.st-side a.on { background: var(--nav-active); color: var(--nav-active-text); font-weight: 500; }
+.st-ic { width: 26px; height: 26px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; background: var(--chip); font-size: 14px; }
+.st-side a.on .st-ic { background: var(--accent); color: #fff; }
+.st-body { max-width: 860px; min-width: 0; }
+.st-sec h2.sec { margin: 4px 0 2px; font-size: 22px; font-weight: 500; }
+.st-desc { margin: 0 0 14px 36px; font-size: 13px; }
+.st-searching .st-sec { margin-bottom: 26px; }
+.st-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; margin-bottom: 4px; }
+.st-stats .stat { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--chip); }
+.st-stats .stat b { font-size: 22px; }
+.st-stats .stat span { font-size: 12px; }
+.st-group { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; }
+.st-row { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.st-row .grow { flex: 1 1 260px; min-width: 0; }
+.st-path { word-break: break-all; font-size: 12px; }
+/* on/off rows: the words on the left, a switch on the right */
+.st-sw { margin: 0; padding: 12px 0; }
+.st-sw + .st-sw { border-top: 1px solid var(--line); }
+.st-sw label { display: flex; gap: 14px; align-items: center; font-weight: 500; cursor: pointer; }
+.st-sw label span { flex: 1; }
+.st-sw input { order: 2; appearance: none; -webkit-appearance: none; flex: none; width: 40px; height: 24px; margin: 0; border-radius: 12px; background: color-mix(in srgb, var(--muted) 45%, transparent); position: relative; cursor: pointer; transition: background .2s; }
+.st-sw input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+.st-sw input:checked { background: var(--accent); }
+.st-sw input:checked::after { transform: translateX(16px); }
+.st-sw input:disabled { opacity: .45; cursor: default; }
+.st-sw input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.st-sw .muted { margin: 2px 54px 0 0; }
+@media (max-width: 900px) {
+  .st-wrap { grid-template-columns: 1fr; gap: 12px; }
+  .st-side { position: static; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: 4px; padding-bottom: 4px; }
+  .st-find { width: 160px; flex: none; margin: 0 4px 0 0; }
+  .st-side a { flex: none; padding: 6px 10px; }
+  .st-side .st-ic { display: none; }
+  .st-desc { margin-left: 0; }
+}
 .st-h { font-size: 15px; margin: 18px 0 6px; }
 .st-store td { padding: 4px 14px 4px 0; }
 .st-store .num { text-align: right; font-variant-numeric: tabular-nums; }

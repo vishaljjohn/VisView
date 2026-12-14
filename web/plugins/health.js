@@ -57,5 +57,5 @@ window.healthPanel = async function (box) {
     poll();
   };
   const b = $('#hlBk', box);
-  if (b) b.onclick = e => { e.preventDefault(); const p = $('#st-bk'); if (p) p.scrollIntoView({ block: 'start' }); };
+  if (b) b.onclick = e => { e.preventDefault(); if (window.settingsGo) settingsGo('bk'); };
 };
