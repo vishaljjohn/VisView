@@ -105,7 +105,7 @@ async function pageTrash() {
   const r = await api('/api/deleted');
   const sel = new Set();
   v.innerHTML = title('Recently deleted', r.items.length ? '<button class="btn" id="trRestoreAll">Restore all</button><button class="btn danger" id="trEmpty">Empty…</button>' : '') +
-    `<div class="muted small" style="margin:-6px 0 14px">Items you delete wait here and in the Mac's Trash until you delete them permanently. ${r.items.length ? `${fmtN(r.items.length)} item${r.items.length > 1 ? 's' : ''} · ${fmtBytes(r.bytes)}` : ''}</div>`;
+    `<div class="muted small" style="margin:-6px 0 14px">Items you delete wait here and in the Mac's Trash ${r.auto_empty ? `for ${r.auto_empty} days, then are deleted for good (Settings › Automation)` : 'until you delete them permanently'}. ${r.items.length ? `${fmtN(r.items.length)} item${r.items.length > 1 ? 's' : ''} · ${fmtBytes(r.bytes)}` : ''}</div>`;
   if (!r.items.length) { v.insertAdjacentHTML('beforeend', '<div class="empty">Nothing here. Photos and videos you delete (⌫ in the viewer, or select › Delete) appear here so you can bring them back.</div>'); return; }
   const grid = h('div', 'trash-grid');
   const day = ts => { const d = Math.floor((Date.now() / 1000 - ts) / 86400); return d < 1 ? 'Today' : d === 1 ? 'Yesterday' : d + ' days ago'; };

@@ -142,7 +142,7 @@ function cuGrid(area, kind, s) {
 // Duplicates: exact copies and the same picture saved again (src/Dupes.swift). The suggested keeper is the copy in an original
 // folder (not Google Takeout's "Photos from YYYY"), with the most pixels; every other copy starts selected for removal.
 async function cuDupes(area) {
-  area.innerHTML = '<p class="muted cu-note">Copies of the same photo or video. ★ marks the one to keep (original folder, most pixels); click to change what\'s removed.</p>';
+  area.innerHTML = '<p class="muted cu-note">Copies of the same photo or video, also ones saved again by Google Photos or your phone under the same name. ★ marks the one to keep (original folder, most pixels); click to change what\'s removed. Removed copies go to Recently deleted.</p>';
   const r = await api('/api/cleanup/dupes');
   if (!r.groups.length) { area.insertAdjacentHTML('beforeend', '<div class="empty">No duplicates found. New photos are checked after every scan.</div>'); return; }
   const all = h('div', 'cu-head', `<b>${r.groups.length} group${r.groups.length > 1 ? 's' : ''}</b><div class="grow"></div>`);
@@ -150,15 +150,18 @@ async function cuDupes(area) {
   const cards = [];
   r.groups.forEach(g => {
     const el = h('div', 'cu-card');
-    const sel = new Set(g.items.filter(i => !i.keep).map(i => i.id));
-    el.innerHTML = `<div class="cu-head"><b>${g.kind === 'exact' ? 'Identical files' : (g.items[0].media === 'video' ? 'Same video' : 'Same picture') + ', saved again'}</b><span class="muted small">${g.items[0].taken ? esc(fmtFull(g.items[0].taken)) : ''}</span><div class="grow"></div></div><div class="cu-row"></div>`;
+    // "Different versions" (the same shot cropped or edited): nothing is ticked, you choose
+    const sel = new Set(g.kind === 'versions' ? [] : g.items.filter(i => !i.keep).map(i => i.id));
+    const what = g.items[0].media === 'video' ? 'Same video' : 'Same picture';
+    const title = g.kind === 'exact' ? 'Identical files' : g.kind === 'sameshot' ? `${what}, another copy` : g.kind === 'versions' ? 'Different versions of one shot' : what + ', saved again';
+    el.innerHTML = `<div class="cu-head"><b>${title}</b>${g.kind === 'versions' ? '<span class="muted small">Cropped or edited: pick any to remove.</span>' : ''}<span class="muted small">${g.items[0].taken ? esc(fmtFull(g.items[0].taken)) : ''}</span><div class="grow"></div></div><div class="cu-row"></div>`;
     const head = $('.cu-head', el), row = $('.cu-row', el);
     const rm = h('button', 'btn filled', ''), keep = h('button', 'btn', 'Keep all');
     head.append(keep, rm);
     const upd = () => { rm.textContent = `Remove ${sel.size}`; rm.disabled = !sel.size; };
     g.items.forEach(i => {
       const t = h('div', 'cu-item cu-dupe' + (sel.has(i.id) ? ' sel' : ''),
-        `<img loading="lazy" src="/thumb/${i.id}?v=${i.v}" alt=""><div class="cu-check"></div>${i.keep ? '<div class="cu-best">★ Keep</div>' : ''}
+        `<img loading="lazy" src="/thumb/${i.id}?v=${i.v}" alt=""><div class="cu-check"></div>${i.keep ? `<div class="cu-best">★ ${g.kind === 'versions' ? 'Biggest' : 'Keep'}</div>` : ''}
          <div class="cu-path" title="${esc(i.path)}">${esc(i.path)}</div><div class="cu-meta">${i.width}×${i.height} · ${fmtBytes(i.size)}</div>`);
       t.onclick = () => { sel.has(i.id) ? sel.delete(i.id) : sel.add(i.id); t.classList.toggle('sel', sel.has(i.id)); upd(); };
       t.ondblclick = () => openFile(i.id);
@@ -167,7 +170,7 @@ async function cuDupes(area) {
     upd();
     const bye = () => { el.remove(); cards.splice(cards.indexOf(c), 1); updAll(); if (!cards.length) area.insertAdjacentHTML('beforeend', '<div class="empty">All done.</div>'); };
     rm.onclick = () => deleteFiles([...sel], bye);
-    keep.onclick = async () => { await post('/api/cleanup/dismiss', { kind: 'dupe', keys: [g.key] }); bye(); };
+    keep.onclick = async () => { await post('/api/cleanup/dismiss', { kind: 'dupe', keys: [String(g.key)] }); bye(); };
     const c = { el, sel }; cards.push(c);
     area.appendChild(el);
   });

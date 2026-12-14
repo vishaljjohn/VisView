@@ -150,7 +150,7 @@ It looks and works like Google Photos. Press **?** anywhere for the keyboard sho
   (searchable); *Rated* lists them. Optional (Settings › Library): write them, and your date and place fixes, to
   `.xmp` sidecar files that Lightroom, digiKam and Immich read; ratings and captions in existing sidecars are read in.
 - **Delete, move, rename**: **⌫** in the viewer or select › *Delete*. Items go to **Recently deleted** and the Mac's Trash,
-  with *Undo*; *Delete permanently* always asks first. Removing an edited copy (or *Revert to original*) goes there too. *Move to…* and *Rename…* change the file; faces, albums and favourites follow.
+  with *Undo*; *Delete permanently* always asks first (or empty it after 30 days: Settings › Automation). Removing an edited copy (or *Revert to original*) goes there too. *Move to…* and *Rename…* change the file; faces, albums and favourites follow.
 - **Hidden** (🔒): right-click a photo (or several selected) › *Hide*, select › *🔒 Hide*, or ⋮ › *Hide* in the viewer. Hidden
   photos disappear from everything else (search, people, memories, counts, shared links) and the Hidden page needs Touch ID in the Mac app (it locks again as soon as you leave it).
   **Set a PIN** there to make it a locked folder: nothing of those photos is served, in the app or any browser, until the PIN is entered.
@@ -159,7 +159,7 @@ It looks and works like Google Photos. Press **?** anywhere for the keyboard sho
   *Needs review* (blurred until you hover): *Keep hidden* or *Show in library*. Turn it off there. Details: docs/hidden-photos.md.
 - **Duplicates** (Clean up › first tab): exact copies (same bytes) and the same photo saved again (e.g. by Google
   Takeout), checked after every scan. Each group marks the copy to keep (an original folder beats a Google album);
-  *Remove* sends the others to Recently deleted. Bursts and *-edited* versions never count. Details: docs/duplicates.md.
+  *Remove* sends the others to Recently deleted; also copies saved under the same name whose picture matches. Bursts and *-edited* versions never count. Details: docs/duplicates.md.
 - **Clean up**: similar shots (best shot marked: the sharpest, best-looking frame where everyone's face looks good),
   screenshots, documents & receipts, blurry photos. Nothing is removed unless you press the button.
 

@@ -14,7 +14,7 @@
   const SECTIONS = [
     ['lib', 'Library', '▦', 'Your photos folder, scanning for new photos, and what VisView has found.', 'scan rescan folder export json xmp count'],
     ['look', 'Appearance', '◐', 'Theme, accent colour, photo size, video playback and sidebar order.', 'dark light theme colour color size autoplay sidebar order arrange drag'],
-    ['auto', 'Automation', '⟳', 'What VisView does by itself: new photos, login, menu bar, notifications.', 'watch login menu bar notification startup'],
+    ['auto', 'Automation', '⟳', 'What VisView does by itself: new photos, login, menu bar, notifications, duplicates, emptying Recently deleted.', 'watch login menu bar notification startup duplicates copies trash empty 30 days'],
     ['people', 'People', '☺', 'How faces are grouped and named, people memory and contacts.', 'faces grouping similarity names contacts hide birthdays'],
     ['phone', 'iPhone', '▯', 'Back up your phone by cable or Wi-Fi, use the Immich app, share with family.', 'phone backup wifi immich tailscale share family link qr'],
     ['ai', 'Smart features', '✦', 'Search by what\'s in photos, text in photos, and other on-device smarts.', 'clip search ocr text ai model'],
@@ -109,9 +109,16 @@
         sw('ap-menuBarMode', !!p.menuBarMode, 'Keep running in the menu bar', 'Closing the window keeps VisView in the menu bar (watching for new photos) instead of quitting.', !app) +
         sw('ap-memoryNotify', p.memoryNotify !== false, 'Daily “On this day” notification', 'Once a day, when there are photos from this day in past years.', !app) +
         sw('stAutoname', set.memory_autoname !== false, 'Name faces from your people memory', 'Groups that clearly match someone you named before (in any folder) get their name by themselves. Each shows “Not them?” to undo.') +
+        sw('stSameShot', set.dupes_sameshot !== false, 'Find copies saved under the same name', 'Clean up › Duplicates also lists copies of one shot saved again by Google Photos, AirDrop or your phone (IMG_1234.HEIC and IMG_1234 (1).JPG taken at the same moment), not just identical files. Nothing is removed until you choose.') +
+        sw('stAutoEmpty', !!set.trash_autoempty, 'Empty Recently deleted after 30 days', 'Like Google Photos and Apple Photos: items that have waited in Recently deleted for 30 days are deleted for good (also from the Mac\'s Trash). Off: they wait until you empty it.') +
         '<div class="muted small" style="margin-top:8px">Always on: backups after every scan and every 20 minutes, Live Photos paired, duplicates noticed on import, playable copies of old videos made, storage compacted after scans.</div>';
       $$('[id^="ap-"]', autoBox).forEach(i => i.onchange = () => msg(`pref:${i.id.slice(3)}:${i.checked ? 1 : 0}`));
       $('#stAutoname').onchange = async e => { await post('/api/settings', { memory_autoname: e.target.checked }); toast(e.target.checked ? 'Faces will be named from your people memory' : 'Turned off'); };
+      $('#stSameShot').onchange = async e => { set.dupes_sameshot = e.target.checked; await post('/api/settings', { dupes_sameshot: e.target.checked }); toast(e.target.checked ? 'Clean up will list copies saved under the same name' : 'Turned off'); };
+      $('#stAutoEmpty').onchange = async e => {
+        if (e.target.checked && !await confirmDialog('Empty Recently deleted after 30 days?', 'Items that have been in Recently deleted for 30 days will be deleted for good, also from the Mac\'s Trash. <b>That can\'t be undone.</b>', 'Turn on')) { e.target.checked = false; return; }
+        set.trash_autoempty = e.target.checked; await post('/api/settings', { trash_autoempty: e.target.checked }); toast(e.target.checked ? 'Recently deleted empties itself after 30 days' : 'Turned off');
+      };
     };
     drawAuto(null);
 

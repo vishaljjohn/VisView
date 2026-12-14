@@ -273,6 +273,23 @@ def purge(c, groups=None):
     return {"ok": not errors, "count": n, "errors": errors[:5]}
 
 
+SETTING = lambda k, default=None: default   # noqa: E731  (server.py sets the real one)
+AUTO_EMPTY_DAYS = 30
+
+
+def auto_empty(c):
+    """Settings › Automation › "Empty Recently deleted after 30 days": what's waited that long is deleted for good"""
+    if not SETTING("trash_autoempty", False):
+        return 0
+    old = [r[0] for r in c.execute("SELECT DISTINCT grp FROM deleted WHERE deleted_at < ?", (time.time() - AUTO_EMPTY_DAYS * 86400,))]
+    if not old:
+        return 0
+    r = purge(c, old)
+    if r["count"]:
+        print("Recently deleted: %d item(s) older than %d days deleted for good" % (r["count"], AUTO_EMPTY_DAYS))
+    return r["count"]
+
+
 # ------------------------------------------------------------------ moving and renaming
 def _set_path(c, old, new, fid=None):
     folder = new.split("/", 1)[0] if "/" in new else ""
@@ -424,7 +441,9 @@ def handle_post(path, body, c):
 
 def handle_get(path, c):
     if path == "/api/deleted":
-        return listing(c)
+        out = listing(c)
+        out["auto_empty"] = AUTO_EMPTY_DAYS if SETTING("trash_autoempty", False) else 0
+        return out
     if path == "/api/folders/all":
         return {"folders": folders(c)}
     return None

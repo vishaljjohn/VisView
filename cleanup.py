@@ -116,10 +116,129 @@ def _has_dupes(c):
     return c.execute("SELECT 1 FROM sqlite_master WHERE name='dupe_groups'").fetchone() is not None
 
 
+# ------------------------------------------------------------------ the same shot in other files (docs/duplicates.md)
+SETTING = lambda k, default=None: default   # noqa: E731  (server.py sets the real one: settings.json in the index folder)
+_ss_cache = {"key": None, "v": []}
+_SS_MOMENT = 14 * 3600 + 5
+SAME_PICTURE = 9.0
+
+
+def _norm(g):
+    g = list(g)
+    m = sum(g) / len(g)
+    sd = (sum((x - m) ** 2 for x in g) / len(g)) ** .5 or 1.0
+    return [(x - m) / sd * 50 for x in g]
+
+
+def _turns(g):
+    """the 16x16 grid turned and flipped every way (a copy whose rotation is stored differently)"""
+    rows = [g[i * 16:(i + 1) * 16] for i in range(16)]
+    out = []
+    for _ in range(4):
+        rows = [list(r) for r in zip(*rows[::-1])]
+        out.append([x for r in rows for x in r])
+        out.append([x for r in rows[::-1] for x in r])
+    return out
+
+
+def picture_gap(a, b, turns=False):
+    """how different two 16x16 grey thumbnails look, brightness and contrast evened out (0 = the same)"""
+    if not a or not b or len(a) != 256 or len(b) != 256:
+        return 999.0
+    na = _norm(a)
+    return min(sum(abs(p - q) for p, q in zip(na, nb)) / 256 for nb in ([_norm(b)] if not turns else map(_norm, _turns(list(b)))))
+
+
+def _shot_stem(path):
+    """IMG_1234 for IMG_1234.HEIC, IMG_1234_Original.jpeg, IMG_1234 (1).JPG and IMG_1234(0).jpg; "" for names that
+    different pictures share (Google's lp_image, image000000, Attachment-1, Asset0013, "PNG image"...), which never count"""
+    import re
+    s = os.path.splitext(os.path.basename(path))[0].lower().strip()
+    s = re.sub(r"\s*\(\d+\)$", "", s)
+    s = re.sub(r"_original$", "", s)
+    if re.fullmatch(r"(lp_image|image|images|attachment|asset|png image|jpeg image|photo|picture|pic|video|untitled|download|"
+                    r"unknown|file|temp|tmp|cm-chat-media-video|media|share|received)[-_ ]?\d*(_[0-9a-f-]+)?", s):
+        return ""
+    return s
+
+
+def keeper_rank(path):
+    """like Dupes.swift: an original folder beats a Google album, which beats Takeout's Photos from YYYY folders"""
+    import re
+    if re.search(r"(^|/)Photos from \d{4}/", path):
+        return 0
+    return 1 if path.startswith("Google Photos/") or "Takeout/" in path else 2
+
+
+def _same_shots(c):
+    """Copies the scan's finder (Dupes.swift: same second, same shape, near-identical pixels) misses: the same name
+    (IMG_1234.HEIC, IMG_1234_Original.jpeg, IMG_1234 (1).JPG, IMG_1234(0).jpg, any folders), photos only, taken at the
+    same moment (to 2 s, or whole quarter hours apart: another time zone) AND the same picture (picture_gap of the
+    16x16 grey thumbnails <= SAME_PICTURE): Google's export gives different photos one name and time, and burst frames
+    a second apart look alike. Same shape: "another copy", extras ticked; another shape (a crop): "Different versions",
+    nothing ticked. Settings > Automation can turn it off. [{key, kind, items}], cached until files change."""
+    if not SETTING("dupes_sameshot", True):
+        return []
+    key = c.execute("SELECT COUNT(*), COALESCE(MAX(id),0), COALESCE(SUM(status='ok'),0), (SELECT COUNT(*) FROM edit_hidden) FROM files").fetchone()
+    key = tuple(key) + (c.execute("SELECT COUNT(*) FROM cleanup_dismissed WHERE kind='dupe'").fetchone()[0],)
+    if _ss_cache["key"] == key:
+        return _ss_cache["v"]
+    ingrp = dict(c.execute("SELECT file_id, grp FROM dupe_groups")) if _has_dupes(c) else {}
+    has_tiny = c.execute("SELECT 1 FROM sqlite_master WHERE name='file_tiny'").fetchone() is not None
+    tiny = lambda i: (c.execute("SELECT g FROM file_tiny WHERE file_id=?", (i,)).fetchone() or [None])[0] if has_tiny else None  # noqa: E731
+    gone = {r[0] for r in c.execute("SELECT key FROM cleanup_dismissed WHERE kind='dupe'")}
+    by = {}
+    for r in c.execute("""SELECT id, path, taken, kind, COALESCE(width,0), COALESCE(height,0), COALESCE(size,0),
+                                 CAST(COALESCE(scanned_at,0) AS INTEGER) FROM files
+                          WHERE status='ok' AND taken>0 AND id NOT IN (SELECT file_id FROM edit_hidden)"""):
+        if "-edited" in r[1].lower() or r[3] == "video":   # videos: only identical files (the scan's finder)
+            continue
+        st = _shot_stem(r[1])
+        if len(st) >= 4:
+            by.setdefault((st, r[3]), []).append(r)
+    out = []
+    for fs in by.values():
+        if len(fs) < 2:
+            continue
+        fs.sort(key=lambda r: r[2])
+        used = set()
+        for a in fs:
+            if a[0] in used:
+                continue
+            g = [a]
+            ta = None
+            for b in fs:
+                if b[0] in used or b is a or b[0] in {x[0] for x in g}:
+                    continue
+                d = abs(b[2] - a[2])
+                off = d % 900
+                if d <= _SS_MOMENT and min(off, 900 - off) <= 2:
+                    ta = ta or tiny(a[0])
+                    if picture_gap(ta, tiny(b[0])) <= SAME_PICTURE:
+                        g.append(b)
+            if len(g) < 2:
+                continue
+            used.update(x[0] for x in g)
+            if len({ingrp.get(x[0], -x[0]) for x in g}) == 1:
+                continue   # already one group of the scan's duplicate finder
+            gkey = "ss:%d" % min(x[0] for x in g)
+            if gkey in gone:
+                continue
+            shapes = {round(max(x[4], x[5]) / max(1, min(x[4], x[5])), 2) for x in g}
+            best = max(g, key=lambda x: (keeper_rank(x[1]), x[4] * x[5], x[6], -len(os.path.basename(x[1]))))
+            items = [{"id": x[0], "path": x[1], "size": x[6], "width": x[4], "height": x[5], "media": x[3], "taken": x[2],
+                      "keep": int(x is best), "v": x[7]} for x in sorted(g, key=lambda x: (x is not best, x[1]))]
+            out.append({"key": gkey, "kind": "sameshot" if len(shapes) == 1 else "versions", "items": items})
+    out.sort(key=lambda g: -max(i["taken"] for i in g["items"]))
+    _ss_cache.update(key=key, v=out)
+    return out
+
+
 def _summary(c):
     out = {"running": _state["running"], "similar": {"groups": 0, "extra": 0}}
     out["dupes"] = c.execute("SELECT COUNT(*), COALESCE(SUM(n-1),0) FROM " + _DUPES).fetchone() if _has_dupes(c) else (0, 0)
-    out["dupes"] = {"groups": out["dupes"][0], "extra": out["dupes"][1]}
+    ss = _same_shots(c)
+    out["dupes"] = {"groups": out["dupes"][0] + len(ss), "extra": out["dupes"][1] + sum(len(g["items"]) - 1 for g in ss)}
     out["ready"] = c.execute("SELECT EXISTS(SELECT 1 FROM file_quality)").fetchone()[0] == 1
     r = c.execute("SELECT COUNT(*), COALESCE(SUM(n-1),0) FROM " + _ACTIVE).fetchone()
     out["similar"] = {"groups": r[0], "extra": r[1]}
@@ -140,15 +259,14 @@ def handle_get(path, q, c):
     if path == "/api/cleanup/summary":
         return _summary(c)
     if path == "/api/cleanup/dupes":
-        if not _has_dupes(c):
-            return {"groups": [], "total": 0}
-        gs = c.execute("SELECT grp, kind FROM " + _DUPES + " ORDER BY grp DESC").fetchall()
+        gs = c.execute("SELECT grp, kind FROM " + _DUPES + " ORDER BY grp DESC").fetchall() if _has_dupes(c) else []
         groups = []
         for g in gs:
             items = [dict(r) for r in c.execute("""SELECT f.id, f.path, f.size, f.width, f.height, f.kind AS media, f.taken, d.keep,
                                                      CAST(f.scanned_at AS INTEGER) AS v FROM dupe_groups d JOIN files f ON f.id=d.file_id
                                                      WHERE d.grp=? AND f.status='ok' ORDER BY d.keep DESC, f.path""", (g[0],))]
             groups.append({"key": g[0], "kind": g[1], "items": items})
+        groups += _same_shots(c)
         return {"groups": groups, "total": len(groups)}
     if path == "/api/cleanup/similar":
         off, lim = _int(q, "offset", 0, 10 ** 7), _int(q, "limit", 30, 100)

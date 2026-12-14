@@ -354,6 +354,29 @@ def note_new_dupes():
     return st
 
 
+def lib_setting(k, default=None):
+    """one of the library's settings (settings.json in the index folder: the Settings tab's switches)"""
+    try:
+        with open(os.path.join(APP, "settings.json")) as fh:
+            return json.load(fh).get(k, default)
+    except (OSError, ValueError):
+        return default
+
+
+def auto_empty_loop():
+    """Settings › Automation › "Empty Recently deleted after 30 days": checked a minute after opening, then every hour"""
+    time.sleep(60)
+    while True:
+        c = db()
+        try:
+            filemgr.auto_empty(c)
+        except Exception as e:  # noqa: BLE001
+            print("auto empty:", e)
+        finally:
+            c.close()
+        time.sleep(3600)
+
+
 def watch_scans():
     """A scan started outside the app (run.command) finishes without telling us: when one stops, pair the new
     Live Photos and rewrite the JSON export, like after a scan started from the app."""
@@ -2117,7 +2140,7 @@ def handle_post(path, body):
                     cur = json.load(fh)
             if "similarity" in body:
                 cur["similarity"] = max(0.6, min(0.95, float(body["similarity"])))
-            for k in ("memory_autoname",):   # on/off switches on the Settings tab
+            for k in ("memory_autoname", "dupes_sameshot", "trash_autoempty"):   # on/off switches on the Settings tab
                 if k in body:
                     cur[k] = bool(body[k])
             with open(sp, "w") as fh:
@@ -2863,6 +2886,7 @@ def main():
     os.makedirs(DATA, exist_ok=True)
     filemgr.init(PHOTOS, APP, BINCMD, safe_path, tdb)
     cleanup.init(BINCMD, DATA)
+    cleanup.SETTING = filemgr.SETTING = lib_setting
 
     def _user_data_changed():
         _stats_cache["t"] = 0
@@ -2907,6 +2931,7 @@ def main():
     threading.Thread(target=warm_cache, daemon=True).start()
     threading.Thread(target=fix_covers_loop, daemon=True).start()
     threading.Thread(target=watch_scans, daemon=True).start()
+    threading.Thread(target=auto_empty_loop, daemon=True).start()
     threading.Thread(target=lambda: _quiet(note_new_dupes), daemon=True).start()   # files added while the app was closed
     if os.path.exists(DB):
         def pair_live():

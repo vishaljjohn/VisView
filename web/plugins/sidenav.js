@@ -57,7 +57,7 @@
   side.addEventListener('dragend', () => { if (dragged) dragged.classList.remove('nav-dragging'); dragged = null; line.remove(); });
   side.addEventListener('dragleave', e => { if (!side.contains(e.relatedTarget)) line.remove(); });
 
-  const mark = () => movable().forEach(el => { el.draggable = true; el.title = el.title || 'Drag to move'; });
+  const mark = () => movable().forEach(el => { el.draggable = true; });
   // features add their own items as they load, and the saved order can arrive from the viewer a moment later
   new MutationObserver(() => { if (!applying && !dragged) { apply(); mark(); } }).observe(side, { childList: true });
   apply(); mark();

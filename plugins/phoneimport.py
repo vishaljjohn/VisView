@@ -149,33 +149,84 @@ _VIDEO = {".mov", ".mp4", ".m4v", ".3gp", ".avi", ".mkv", ".webm", ".mts"}
 
 
 def _shot_stem(name):
-    """IMG_1234.HEIC, IMG_1234_Original.jpeg, IMG_1234 (2).JPG and IMG_1234(1).jpg are all img_1234"""
-    stem = os.path.splitext(os.path.basename(name))[0].lower().strip()
-    stem = re.sub(r"\s*\(\d+\)$", "", stem)
-    return re.sub(r"_original$", "", stem)
+    """IMG_1234.HEIC, IMG_1234_Original.jpeg, IMG_1234 (2).JPG and IMG_1234(1).jpg are all img_1234 (cleanup._shot_stem)"""
+    import cleanup
+    return cleanup._shot_stem(name)
 
 
-def _same_shot(name, when):
+def _tiny_of(path):
+    """16x16 grey thumbnail of a photo file, like the scan's file_tiny (Pillow, or the Mac's sips), or None"""
+    try:
+        from PIL import Image, ImageOps
+        with Image.open(path) as im:
+            return list(ImageOps.exif_transpose(im).convert("L").resize((16, 16)).tobytes())
+    except Exception:  # noqa: BLE001
+        pass
+    import subprocess
+    import struct
+    out = path + ".tiny.bmp"
+    try:
+        subprocess.run(["sips", "-z", "16", "16", "-s", "format", "bmp", path, "--out", out], capture_output=True, timeout=30, check=True)
+        with open(out, "rb") as fh:
+            b = fh.read()
+        off, w, h, bpp = struct.unpack_from("<I", b, 10)[0], *struct.unpack_from("<ii", b, 18), struct.unpack_from("<H", b, 28)[0]
+        if w != 16 or abs(h) != 16 or bpp not in (24, 32):
+            return None
+        step, row = bpp // 8, ((16 * bpp // 8) + 3) & ~3
+        px = []
+        for y in (range(15, -1, -1) if h > 0 else range(16)):   # BMP rows run bottom-up unless the height is negative
+            for x in range(16):
+                p = off + y * row + x * step
+                bl, gr, rd = b[p], b[p + 1], b[p + 2]
+                px.append(int(0.299 * rd + 0.587 * gr + 0.114 * bl))
+        return px
+    except Exception:  # noqa: BLE001
+        return None
+    finally:
+        try:
+            os.remove(out)
+        except OSError:
+            pass
+
+
+def _same_shot(name, when, path=None):
     """a library photo that is the same shot in another file (a Google Photos or AirDrop copy, a JPG of a HEIC...):
     the same name, the same kind (photo or video) and taken at the same moment (to the second, or a whole number of
-    quarter hours apart: the same moment in another time zone). Phones reuse IMG_ numbers every 10,000 photos, and a
-    Live Photo's video has its photo's name, so the name alone is never enough. Its path or None."""
+    quarter hours apart: the same moment in another time zone), and the same picture (photos: their 16x16 grey thumbnails
+    match, see cleanup.picture_gap; Google's export gives different photos one name and time). Videos, or when the
+    picture can't be read: never (an identical copy is still caught by its bytes, and Clean up finds the rest).
+    Phones reuse IMG_ numbers and a Live Photo's video has its photo's name. Its path or None."""
     stem = _shot_stem(name or "")
     if len(stem) < 4 or not when or when <= 0:
         return None
     vid = os.path.splitext(name)[1].lower() in _VIDEO
+    if vid or not path:
+        return None
+    try:
+        import cleanup
+    except ImportError:
+        return None
+    mine = None
     try:
         c = CTX["db"]()
         rows = c.execute("SELECT path, taken, kind FROM files WHERE status='ok' AND taken BETWEEN ? AND ?",
                          (when - 14 * 3600 - 5, when + 14 * 3600 + 5)).fetchall()
     except Exception:  # noqa: BLE001
         return None
-    for path, taken, kind in rows:
-        if (kind == "video") != vid or _shot_stem(path) != stem:
+    for lib_path, taken, kind in rows:
+        if (kind == "video") != vid or _shot_stem(lib_path) != stem:
             continue
         off = abs(float(taken) - when) % 900
-        if min(off, 900 - off) <= 2:
-            return path
+        if min(off, 900 - off) > 2:
+            continue
+        try:
+            r = c.execute("SELECT t.g FROM file_tiny t JOIN files f ON f.id=t.file_id WHERE f.path=?", (lib_path,)).fetchone()
+        except Exception:  # noqa: BLE001
+            r = None
+        if r:
+            mine = mine or _tiny_of(path)
+            if mine and cleanup.picture_gap(mine, r[0], turns=True) <= cleanup.SAME_PICTURE:
+                return lib_path
     return None
 
 
@@ -201,7 +252,7 @@ def store_upload(tmp_path, name, mtime, sha, device=None, album=None, size=0):
     """move an uploaded file into the import folder; returns (status, library path)"""
     with LOCK:
         s = _load()
-        known = s["sha"].get(sha) or _in_library(size or os.path.getsize(tmp_path), sha=sha) or _same_shot(name, mtime)
+        known = s["sha"].get(sha) or _in_library(size or os.path.getsize(tmp_path), sha=sha) or _same_shot(name, mtime, tmp_path)
         if known:
             os.remove(tmp_path)
             if device in s["devices"]:
@@ -394,7 +445,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 name, size, mt = _safe_name(str(x.get("n"))), int(x.get("s")), float(x.get("m") or 0)
             except (TypeError, ValueError, AttributeError):
                 continue
-            if _wkey(name, size, mt) in s["wkeys"] or _in_library(size, name=name) or _same_shot(name, mt):
+            if _wkey(name, size, mt) in s["wkeys"] or _in_library(size, name=name):
                 have.append(i)
         return self._send(200, {"have": have})
 
