@@ -410,6 +410,17 @@ def watch_checks(tmp):
         check("Map styles are offered (map, satellite, labels, terrain)", {"map", "satellite", "labels", "terrain"} <= set(mt.get("styles", {})), mt)
         code, ctype, body = a.raw("/web/vendor/world.json")
         check("The built-in offline world map is served", code == 200 and b'"countries"' in body[:200], (code, len(body)))
+        print("Hiding people")
+        pl = [p for p in a.get("/api/people").get("people", []) if p.get("nfiles")]
+        if pl:
+            p0 = max(pl, key=lambda p: p["nfiles"])
+            n0, s0 = a.get("/api/photos?limit=1")["total"], a.get("/api/stats")["photos"]
+            mine = a.get("/api/photos?limit=1&person=%d" % p0["id"])["total"]
+            a.post("/api/person/hide", {"id": p0["id"], "hidden": True})
+            n1, s1 = a.get("/api/photos?limit=1")["total"], a.get("/api/stats")["photos"]
+            check("Hiding a person hides every photo they're in (timeline and counts)", mine > 0 and n1 == n0 - mine and s1 < s0, (n0, n1, mine, s0, s1))
+            a.post("/api/person/hide", {"id": p0["id"], "hidden": False})
+            check("Showing them again brings the photos back", a.get("/api/photos?limit=1")["total"] == n0)
         print("Phone backup (Wi-Fi)")
         st = a.post("/api/phone/devices/add", {"name": "Test phone"})
         dev = next((d for d in st.get("devices", []) if d["id"] == st.get("added")), {})

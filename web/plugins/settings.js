@@ -29,10 +29,20 @@
     P('lib').innerHTML = `${[['photos', 'Photos'], ['videos', 'Videos'], ['faces', 'Faces'], ['people', 'People'], ['named', 'Named'], ['places', 'Places'], ['geotagged', 'With location'], ['review', 'Questions to review']].map(([k, l]) => `<div class="stat"><b>${fmtN(s[k])}</b><span class="muted">${l}</span></div>`).join('')}
       <div class="row" style="margin-top:10px"><button class="btn filled" data-scan="all">Scan for new photos</button><button class="btn" data-scan="cluster">Regroup faces</button>
         <button class="btn" data-scan="rescan">Rescan everything…</button><button class="btn" id="stExp">Export JSON</button></div>
-      <div class="muted small" style="margin-top:8px">${st.running ? `Scan running: ${esc(st.phase || '')} ${st.total ? fmtN(st.done) + ' / ' + fmtN(st.total) : ''}` : 'No scan running.'}</div>
+      <div id="stScan" style="margin-top:8px"></div>
       <div style="margin-top:12px;line-height:1.9"><b>Photos folder:</b> <code>${esc(info.library || '')}</code> <button class="btn" id="stRev">Show in Finder</button>${inApp() ? ' <button class="btn" id="stCh">Change…</button>' : ''}<br>
         <b>Index &amp; your changes:</b> <code>${esc(info.store || '')}</code><br><span class="muted small">Your photos are only read. Names, albums, favourites and answers live in the index folder; JSON exports go to <code>${esc(info.export || '')}</code>.</span></div>`;
     $$('[data-scan]', P('lib')).forEach(b => b.onclick = () => startScan(b.dataset.scan));
+    // the scan's progress, kept up to date by the status poll (app.js pollStatus)
+    window.onScanStatus = (q, pct) => {
+      const box = $('#stScan'); if (!box || !box.isConnected) { window.onScanStatus = null; return; }
+      if (!q.running) { box.innerHTML = '<span class="muted small">No scan running.</span>'; return; }
+      const eta = q.eta ? (q.eta > 3600 ? Math.round(q.eta / 360) / 10 + ' h' : Math.max(1, Math.round(q.eta / 60)) + ' min') + ' left' : '';
+      box.innerHTML = `<div class="small"><b>${esc(q.phase || 'Scanning')}</b>${q.total ? ` · ${fmtN(q.done)} / ${fmtN(q.total)} · ${Math.floor(pct)}%` : ''}${eta ? ' · ' + eta : ''}</div>` +
+        (pct != null ? `<div class="pbar big"><i style="width:${pct.toFixed(1)}%"></i></div>` : '<div class="muted small">Getting ready…</div>') +
+        '<div class="muted small">A scan has several steps (new files, faces, places, search…); each fills the bar once.</div>';
+    };
+    window.onScanStatus(st, st.running && st.total ? 100 * st.done / st.total : null);
     $('#stExp').onclick = exportJSON;
     $('#stRev').onclick = () => post('/api/reveal_library');
     if ($('#stCh')) $('#stCh').onclick = chooseFolder;

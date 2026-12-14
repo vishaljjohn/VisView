@@ -132,7 +132,7 @@ It looks and works like Google Photos. Press **?** anywhere for the keyboard sho
 - **People** are sorted by how many photos and videos they're in (counts under each name). *Add a name*; typing an existing
   name asks *Same or different person?* and merges them. Google tag names show as suggestions with a ✓ to accept.
 - Person page ⋮: *Change cover photo*, *Remove results*, *Same person as…*, *Review suggested faces*, *Manage faces*.
-  *Show & hide people* hides people you don't care about (nothing is deleted).
+  *Show & hide people* hides people and every photo they're in, everywhere (nothing is deleted; show them again any time).
 - **Pets**: dogs and cats found in your photos, grouped per animal; name them, merge, or *Not this pet*.
 - **Birthdays** (Memories › Birthdays…): set one to get birthday memories and see ages in each photo.
 - **People memory**: every name you give is remembered by face in `~/Library/Application Support/VisView/people-memory.json`

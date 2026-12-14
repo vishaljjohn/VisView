@@ -139,12 +139,15 @@ CREATE VIEW burst_extra AS SELECT s.file_id, s.grp FROM similar_groups s
   JOIN (SELECT s2.grp, MAX(f.taken) - MIN(f.taken) AS span FROM similar_groups s2 JOIN files f ON f.id=s2.file_id GROUP BY s2.grp) g ON g.grp=s.grp
   WHERE s.best=0 AND g.span<=5;
 -- Google Photos' own edits (IMG_1-edited.jpg next to IMG_1.jpg): like Google, only the edited one shows (refresh_gp_edits)
+-- and photos with someone you hid (People › Hide people): hidden from the timeline, search, map, memories, sharing and
+-- the Immich app too, until you show them again
 CREATE TABLE IF NOT EXISTS gp_edit_originals (file_id INTEGER PRIMARY KEY);
 DROP VIEW IF EXISTS edit_hidden;
 CREATE VIEW edit_hidden AS SELECT f.id AS file_id FROM edits e JOIN files f ON f.path=e.orig_path
   WHERE e.mode='replace' AND EXISTS (SELECT 1 FROM files f2 WHERE f2.path=e.edit_path AND f2.status='ok')
   UNION SELECT f.id FROM private_files p JOIN files f ON f.path=p.path
-  UNION SELECT file_id FROM gp_edit_originals;
+  UNION SELECT file_id FROM gp_edit_originals
+  UNION SELECT fc.file_id FROM faces fc JOIN persons hp ON hp.id=fc.person_id WHERE hp.hidden=1 AND COALESCE(fc.ignored, 0)=0;
 """
 
 REQUIRED_TABLES = {"files", "faces", "persons", "places", "file_labels", "file_text", "file_colors", "face_thumbs", "thumbs", "meta",
@@ -1869,6 +1872,7 @@ def handle_post(path, body):
                 return handle_post("/api/person/rename", {"id": pid, "name": r[0]})
         elif path == "/api/person/hide":
             c.execute("UPDATE persons SET hidden=?, auto=0 WHERE id=?", (1 if body.get("hidden", True) else 0, int(body["id"])))
+            _stats_cache["t"] = 0   # their photos leave (or come back to) the counts too
         elif path == "/api/person/cover":
             if not c.execute("SELECT 1 FROM faces WHERE id=? AND person_id=?", (int(body["face"]), int(body["id"]))).fetchone():
                 raise ValueError("That face is not in this person's photos")

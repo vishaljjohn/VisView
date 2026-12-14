@@ -1145,7 +1145,7 @@ async function pagePeople(q) {
   const hideMode = q.get('edit') === '1';
   v.innerHTML = title('People', hideMode ? `<button class="btn filled" onclick="location.hash='#/people'">Done</button>` :
     `<input class="pfilter" id="pFilter" type="search" placeholder="Filter people"><a class="btn" href="#/wall">▦ Face wall</a><a class="btn" href="#/constellation">✺ Who's with whom</a><a class="btn" href="#/review">☺ Is this them?</a><a class="btn" href="#/unassigned">Unnamed faces</a><button class="btn" id="hideBtn">Show &amp; hide people</button>`) +
-    (hideMode ? '<div class="muted" style="margin-bottom:14px">Click people to hide or show them. Hidden people disappear from People and search, but nothing is deleted.</div>' : '') +
+    (hideMode ? '<div class="muted" style="margin-bottom:14px">Click people to hide or show them. Hidden people, and every photo they’re in (group photos too), disappear from your timeline, People, search, memories and sharing. Nothing is deleted; show them again any time.</div>' : '') +
     '<div class="pgrid" id="pg"></div>';
   if (!hideMode) $('#hideBtn', v).onclick = () => location.hash = '#/people?edit=1';
   const all0 = await getPeople(true);
@@ -1660,10 +1660,14 @@ async function pollStatus() {
   try { st = await api('/api/status' + (S.seenId != null ? '?since=' + S.seenId : '')); } catch (e) { $('#scanText').textContent = 'App not running'; $('#scanPill').classList.remove('running'); pollT = setTimeout(pollStatus, 5000); return; }
   const pill = $('#scanPill'), txt = $('#scanText');
   pill.classList.toggle('running', !!st.running);
+  const bar = $('.pbar', pill), pct = st.running && st.total ? Math.max(0, Math.min(100, 100 * st.done / st.total)) : null;
+  bar.hidden = pct == null;
+  if (pct != null) $('i', bar).style.width = pct.toFixed(1) + '%';
   if (st.running) {
     const eta = st.eta ? ` · ${st.eta > 3600 ? Math.round(st.eta / 360) / 10 + ' h' : Math.max(1, Math.round(st.eta / 60)) + ' min'} left` : '';
     txt.textContent = `${st.phase || 'Scanning'}${st.total ? ` ${fmtN(st.done)} / ${fmtN(st.total)}` : ''}${eta}`;
   } else txt.textContent = '';
+  if (window.onScanStatus) window.onScanStatus(st, pct);   // Settings › Library draws its own bar
   if (S.seenId == null) S.seenId = st.last_id;
   if (!st.running && st.last_id > S.seenId) { S.seenId = st.last_id; if (st.added) newPhotosArrived(st.added); }
   if (wasRunning && !st.running) {
