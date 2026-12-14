@@ -554,13 +554,23 @@ def watch_checks(tmp):
         r1, r2 = json.loads(u1[1] or b"{}"), json.loads(u2[1] or b"{}")
         check("An upload is saved; the same photo again is a duplicate", u1[0] == 201 and r1.get("status") == "created"
               and u2[0] == 200 and r2.get("id") == r1.get("id"), (u1, u2))
-        ev = [json.loads(x) for x in im("/api/sync/stream", {"types": ["AuthUsersV2", "UsersV1", "AssetsV2"]}, tok=tk)[1].decode().split("\n") if x]
+        ev = [json.loads(x) for x in im("/api/sync/stream", {"types": ["AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1"]}, tok=tk)[1].decode().split("\n") if x]
         sha = base64.b64encode(hashlib.sha1(idata).digest()).decode()
         av = [e["data"] for e in ev if e["type"] == "AssetV2"]
-        check("The sync list has it, with the SHA-1 the app matches on", len(av) == 1 and av[0]["checksum"] == sha and av[0]["ownerId"] == me.get("id"), ev)
+        mine = [x for x in av if x["checksum"] == sha]
+        check("The sync list has it once, with the SHA-1 the app matches on", len(mine) == 1 and mine[0]["ownerId"] == me.get("id"), ev[:3])
+        check("It also lists the whole library, with dates and places", len(av) > 3 and len({x["id"] for x in av}) == len(av)
+              and sum(e["type"] == "AssetExifV1" for e in ev) == len(av), len(av))
+        sr = json.loads(im("/api/search/metadata", {"originalFileName": "first", "page": 1}, tok=tk)[1] or b"{}")
+        check("The app's search finds library photos", any(x["originalFileName"] == "first.jpg" for x in sr.get("assets", {}).get("items", [])), sr)
         im("/api/sync/ack", {"acks": [e["ack"] for e in ev]}, tok=tk)
-        ev2 = [json.loads(x)["type"] for x in im("/api/sync/stream", {"types": ["AssetsV2"]}, tok=tk)[1].decode().split("\n") if x]
-        check("After the app's acknowledgement it isn't sent again", ev2 == ["SyncCompleteV1"], ev2)
+        for _ in range(30):   # photos are sent again once, when their SHA-1 (worked out in the background) is known
+            ev2 = [json.loads(x) for x in im("/api/sync/stream", {"types": ["AssetsV2"]}, tok=tk)[1].decode().split("\n") if x]
+            im("/api/sync/ack", {"acks": [e["ack"] for e in ev2]}, tok=tk)
+            if [e["type"] for e in ev2] == ["SyncCompleteV1"]:
+                break
+            time.sleep(0.5)
+        check("After the app's acknowledgement nothing is sent again", [e["type"] for e in ev2] == ["SyncCompleteV1"], ev2[:3])
         check("Its photo can be downloaded back", im("/api/assets/%s/original" % r1.get("id"), tok=tk)[1] == idata)
         spare = a.post("/api/phone/devices/add", {"name": "Spare"}).get("added")   # keeps the listener on
         a.post("/api/phone/devices/remove", {"id": dv.get("id")})

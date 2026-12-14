@@ -282,46 +282,23 @@ def _asset_json(r, owner):
 
 
 def _sync_stream(h, s):
+    """the app's copy of the server's list: the user, then the whole library (plugins/immichlib.py)"""
+    from plugins import immichlib
     b = _body(h, 65536)
     types = set(b.get("types") or [])
     acks = {} if b.get("reset") else s["acks"]
-    uid, lines = user_id(s["device"]), []
+    uid, head = user_id(s["device"]), []
     me = _user(s)
-
-    def emit(typ, data, ack):
-        lines.append(json.dumps({"type": typ, "data": data, "ack": ack}))
     if acks.get("AuthUserV2") is None and "AuthUsersV2" in types:
-        emit("AuthUserV2", {"id": uid, "name": me["name"], "email": me["email"], "isAdmin": True, "avatarColor": None,
-                            "deletedAt": None, "hasProfileImage": False, "oauthId": None, "pinCode": None,
-                            "profileChangedAt": me["profileChangedAt"], "quotaSizeInBytes": None, "quotaUsageInBytes": 0,
-                            "storageLabel": None}, "AuthUserV2|1")
-    if acks.get("AuthUserV1") is None and "AuthUsersV1" in types:
-        emit("AuthUserV1", {"id": uid, "name": me["name"], "email": me["email"], "isAdmin": True, "avatarColor": None,
-                            "deletedAt": None, "hasProfileImage": False, "oauthId": None, "pinCode": None,
-                            "profileChangedAt": me["profileChangedAt"], "quotaSizeInBytes": None, "quotaUsageInBytes": 0,
-                            "storageLabel": None}, "AuthUserV1|1")
+        head.append(json.dumps({"type": "AuthUserV2", "ack": "AuthUserV2|1", "data": {
+            "id": uid, "name": me["name"], "email": me["email"], "isAdmin": True, "avatarColor": None, "deletedAt": None,
+            "hasProfileImage": False, "oauthId": None, "pinCode": None, "profileChangedAt": me["profileChangedAt"],
+            "quotaSizeInBytes": None, "quotaUsageInBytes": 0, "storageLabel": None}}))
     if acks.get("UserV1") is None and "UsersV1" in types:
-        emit("UserV1", {"id": uid, "name": me["name"], "email": me["email"], "avatarColor": None, "deletedAt": None,
-                        "hasProfileImage": False, "profileChangedAt": me["profileChangedAt"]}, "UserV1|1")
-    typ = "AssetV2" if "AssetsV2" in types else "AssetV1" if "AssetsV1" in types else None
-    if typ:
-        after = int(acks.get(typ) or 0)
-        with _db() as c:
-            rows = c.execute("SELECT seq, id, rel, checksum, name, type, created, modified, live, visibility, favorite FROM assets "
-                             "WHERE owner=? AND seq>? ORDER BY seq", (s["device"], after)).fetchall()
-        for r in rows:
-            d = _asset_json(r, uid)
-            if typ == "AssetV1":
-                d.pop("isEdited", None)
-            emit(typ, d, "%s|%d" % (typ, r[0]))
-    emit("SyncCompleteV1", {}, "SyncCompleteV1|%d" % int(time.time()))
-    out = ("\n".join(lines) + "\n").encode()
-    h.send_response(200)
-    h.send_header("Content-Type", "application/jsonlines+json")
-    h.send_header("Content-Length", str(len(out)))
-    h.send_header("Cache-Control", "no-store")
-    h.end_headers()
-    h.wfile.write(out)
+        head.append(json.dumps({"type": "UserV1", "ack": "UserV1|1", "data": {
+            "id": uid, "name": me["name"], "email": me["email"], "avatarColor": None, "deletedAt": None,
+            "hasProfileImage": False, "profileChangedAt": me["profileChangedAt"]}}))
+    return immichlib.stream(h, s, types, acks, head)
 
 
 def _ack(h, s, method):
@@ -457,19 +434,18 @@ def _upload(h, s):
 
 
 def _file(h, s, aid, what):
-    with _db() as c:
-        r = c.execute("SELECT rel, type FROM assets WHERE id=? AND owner=?", (aid, s["device"])).fetchone()
-    if not r:
+    """a photo the phone was sent: its thumbnail, preview or original (never one in Hidden)"""
+    from plugins import immichlib, sharing
+    rel = immichlib.path_for(s["device"], aid)
+    if not rel:
         return _err(h, 404, "not found")
-    from plugins import sharing
-    fid = None
-    try:
-        row = P.CTX["db"]().execute("SELECT id FROM files WHERE path=?", (r[0],)).fetchone()
-        fid = row[0] if row else None
-    except Exception:  # noqa: BLE001
-        pass
-    if fid:
-        return sharing._relay(h, what, fid)
+    lib = P.CTX["db"]()
+    if lib.execute("SELECT 1 FROM private_files WHERE path=?", (rel,)).fetchone():
+        return _err(h, 404, "not found")
+    row = lib.execute("SELECT id FROM files WHERE path=? AND status='ok'", (rel,)).fetchone()
+    if row:
+        return sharing._relay(h, what, row[0])
+    r = (rel, "VIDEO" if rel.rsplit(".", 1)[-1].lower() in VIDEO else "IMAGE")
     if what != "original" and r[1] == "VIDEO":
         return _err(h, 404, "not ready yet")
     try:   # not indexed yet: the file itself (the phone can show it), streamed
@@ -525,6 +501,13 @@ def handle(h, method):
             return _ack(h, s, method)
         if p == "/assets" and method == "POST":
             return _upload(h, s)
+        if p in ("/search/smart", "/search/metadata") and method == "POST":
+            from plugins import immichlib
+            return immichlib.search(h, s, _body(h, 65536), p == "/search/smart")
+        m = re.match(r"^/people/([0-9a-f-]{36})/thumbnail$", p)
+        if m and method == "GET":
+            from plugins import immichlib
+            return immichlib.person_thumb(h, s, m.group(1))
         m = re.match(r"^/assets/([0-9a-f-]{36})/(thumbnail|original|video/playback)$", p)
         if m and method == "GET":
             size = (q.get("size") or ["thumbnail"])[0]
@@ -533,3 +516,10 @@ def handle(h, method):
         return _err(h, 404, "Not available in VisView")
     except (BrokenPipeError, ConnectionResetError):
         return None
+    except Exception as e:  # noqa: BLE001  (a bug here must not take the listener down; the app retries later)
+        import traceback
+        traceback.print_exc()
+        try:
+            return _err(h, 500, "VisView error: %s" % e)
+        except OSError:
+            return None

@@ -55,8 +55,8 @@ It asks for your photos folder once and opens in your browser. For faces, press 
 Optional: `ffmpeg` on the PATH plays every video format; `pip install rawpy` reads camera raw files.
 
 **Phones**: Settings › iPhone. Mac: import by cable. *Add a phone*, then either back up from its web page (no app) or
-**use the free Immich phone app for automatic background backup**, also away from home through Tailscale (Settings shows
-the address and the phone's password). Nothing is stored twice; *Browse your photos* shows the whole timeline. **Family sharing**: album ⋯ › *Share with family…* makes a view-only link for your home Wi-Fi,
+**use the free Immich phone app**: automatic background backup, and your whole library on the phone (timeline, map,
+albums, people, search), also away from home through Tailscale. Settings shows the address and password. No duplicates. **Family sharing**: album ⋯ › *Share with family…* makes a view-only link for your home Wi-Fi,
 with an optional password and expiry; Hidden photos are never shown. Details: docs/cross-platform.md.
 
 ## The Mac app

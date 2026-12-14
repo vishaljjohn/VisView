@@ -102,7 +102,7 @@
       const immichHelp = (d, a) => {
         const code = t => `<code style="user-select:all;word-break:break-all">${esc(t)}</code>`;
         if (!w.on) return '<div class="small muted" style="margin:6px 0 10px">Turn on phone backup above first.</div>';
-        return `<div class="small" style="margin:6px 0 12px;line-height:1.6"><b>Automatic backup with the Immich app</b>, even when you're away from home:
+        return `<div class="small" style="margin:6px 0 12px;line-height:1.6"><b>Automatic backup with the Immich app</b>, and your whole library on the phone (timeline, map, albums, people, search), even when you're away from home:
           <ol style="margin:6px 0 0 1.2em;padding:0">
           <li>On <b>${esc(d.name)}</b>, install the free <b>Immich</b> app (App Store or Google Play).</li>
           <li>Away from home: install <b>Tailscale</b> (free) on this computer and on the phone, and sign in to the same account on both: <a href="https://tailscale.com/download" target="_blank" rel="noopener">tailscale.com/download</a>.
