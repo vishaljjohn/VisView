@@ -22,7 +22,9 @@ POST /api/phone/devices/remove {id}
 POST /api/phone/ledger {keys: [...]}            which device keys are already imported (the Mac app's cable import)
 POST /api/phone/imported {keys: [...], files: [...]}  record a cable import; starts a scan
 On the phone's link (/u/<key>): GET page · GET info · POST check {files: [{n, s, m}]} · POST file?name&mtime&album
-  · GET lib/… browse the library (plugins/sharing.py). The same listener serves family-sharing links (/s/<token>/…)."""
+  · GET lib/… browse the library (plugins/sharing.py). The same listener serves family-sharing links (/s/<token>/…)
+  and the Immich phone app's server API (/api/…, plugins/immichapi.py: automatic background backup, also away from home
+  through Tailscale)."""
 import hashlib
 import http.server
 import json
@@ -290,7 +292,22 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def _immich(self):
+        p = urllib.parse.urlsplit(self.path).path
+        return p.startswith("/api/") or p == "/.well-known/immich"
+
+    def do_PUT(self):
+        from plugins import immichapi
+        return immichapi.handle(self, "PUT") if self._immich() else self._send(404, {"error": "not found"})
+
+    def do_DELETE(self):
+        from plugins import immichapi
+        return immichapi.handle(self, "DELETE") if self._immich() else self._send(404, {"error": "not found"})
+
     def do_GET(self):
+        if self._immich():   # the Immich phone app (plugins/immichapi.py)
+            from plugins import immichapi
+            return immichapi.handle(self, "GET")
         did, parts = self._device()
         u = urllib.parse.urlsplit(self.path)
         from plugins import sharing
@@ -332,6 +349,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         return self._send(200, {"have": have})
 
     def do_POST(self):
+        if self._immich():
+            from plugins import immichapi
+            return immichapi.handle(self, "POST")
         did, parts = self._device()
         if parts and parts[0] == "s":   # a family link's password
             from plugins import sharing
@@ -415,10 +435,12 @@ def _url(token):
 
 def status():
     s = _load()
+    from plugins import immichapi
     devs = [{"id": k, "name": d.get("name"), "url": _url(d.get("token")), "count": d.get("count", 0), "bytes": d.get("bytes", 0),
-             "last": d.get("last"), "added": d.get("added")} for k, d in sorted(s["devices"].items(), key=lambda kv: kv[1].get("added", 0))]
+             "last": d.get("last"), "added": d.get("added"), "app_password": immichapi.app_password(k)}
+            for k, d in sorted(s["devices"].items(), key=lambda kv: kv[1].get("added", 0))]
     return {"folder": s["folder"], "imported": len(s["sha"]) + len(s["keys"]), "last": s["last"],
-            "wifi": {"on": bool(WIFI["srv"]), "port": WIFI["port"]}, "devices": devs}
+            "wifi": {"on": bool(WIFI["srv"]), "port": WIFI["port"]}, "devices": devs, "immich": immichapi.addresses()}
 
 
 def handle_get(path, q, c):

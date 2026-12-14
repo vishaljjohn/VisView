@@ -63,5 +63,7 @@ The photos in `docs/screenshot.jpg` (and the demo library it was taken from) are
   of CLIP ViT-B/32 for search off the Mac and its ONNX export, multilingual search models, PP-OCR for text in photos,
   star ratings and captions written to XMP sidecars (the fields Immich writes), the locked folder, and shared links.
   VisView is not a fork of Immich and includes none of its code (its licence would not allow MIT): the features were
-  written anew after studying Immich's source and documentation.
+  written anew after studying Immich's source and documentation. VisView also answers the part of Immich's published
+  server API (its OpenAPI description) that the official Immich phone app uses to log in and back up, so that app can
+  back up to VisView (`plugins/immichapi.py`); the app itself is Immich's and is installed from the app stores.
 - More projects that were studied, and what was taken from each: `docs/ideas-from-open-source.md`.

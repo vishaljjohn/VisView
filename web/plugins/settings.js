@@ -98,12 +98,27 @@
         '<div class="row" style="margin:6px 0 12px"><button class="btn" id="stPhNow">Import from iPhone now</button></div>' : '<div class="muted">…</div>')
         : '<div class="muted small" style="margin-bottom:10px">Importing by cable is in the Mac app. Wi-Fi backup works everywhere.</div>';
       const devs = r.devices || [], showQr = window._stPhQr;
+      // automatic backup with the Immich phone app, at home or away through Tailscale (plugins/immichapi.py)
+      const immichHelp = (d, a) => {
+        const code = t => `<code style="user-select:all;word-break:break-all">${esc(t)}</code>`;
+        if (!w.on) return '<div class="small muted" style="margin:6px 0 10px">Turn on phone backup above first.</div>';
+        return `<div class="small" style="margin:6px 0 12px;line-height:1.6"><b>Automatic backup with the Immich app</b>, even when you're away from home:
+          <ol style="margin:6px 0 0 1.2em;padding:0">
+          <li>On <b>${esc(d.name)}</b>, install the free <b>Immich</b> app (App Store or Google Play).</li>
+          <li>Away from home: install <b>Tailscale</b> (free) on this computer and on the phone, and sign in to the same account on both: <a href="https://tailscale.com/download" target="_blank" rel="noopener">tailscale.com/download</a>.
+            ${a.tailscale ? `<span style="color:var(--ok,#2e7d32)">✓ Tailscale is connected here.</span>` : a.tailscale_state ? '<b>Tailscale is installed here but not connected: open it and sign in.</b>' : '<span class="muted">Tailscale isn\'t on this computer yet; this page updates once it is.</span>'}</li>
+          <li>In Immich, the server URL: ${a.tailscale ? code(a.tailscale) + ' (works at home and away)' + (a.tailscale_ip && a.tailscale_ip !== a.tailscale ? ', or ' + code(a.tailscale_ip) : '') + '<br>Only at home: ' : ''}${code(a.home || '')}</li>
+          <li>Email: anything (e.g. ${code('me@visview')}). Password: ${code(d.app_password || '')}</li>
+          <li>In Immich › Backup, pick the albums to back up (Recents for everything) and turn on <b>Backup</b> and <b>background backup</b>.</li></ol>
+          <div class="muted">Photos go into the same folder as below and are checked against everything in VisView, so nothing is stored twice. This computer must be on and VisView open to receive them. Removing the phone signs the app out.</div></div>`;
+      };
       const when = t => t ? new Date(t * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'never';
       box.innerHTML = usb + sw('stPhWifi', w.on, 'Phone backup over Wi-Fi',
         'Like Immich\'s phone backup, with no account or app: add a phone once, then open its link and pick photos (even all of them). Ones VisView already has are skipped before sending; nothing is ever stored twice. Works while VisView is open, on your home network only.') +
         `<div style="margin:8px 0 4px"><b>Phones</b></div>` +
         (devs.length ? `<table class="plain" style="width:100%">${devs.map(d => `<tr><td>${esc(d.name)}</td><td class="muted small">${fmtN(d.count)} backed up${d.bytes ? ' · ' + mb(d.bytes) : ''} · last ${when(d.last)}</td>
-          <td style="text-align:right;white-space:nowrap"><button class="btn" data-qr="${d.id}">${showQr === d.id ? 'Hide code' : 'Show code'}</button> <button class="btn" data-rm="${d.id}">Remove</button></td></tr>
+          <td style="text-align:right;white-space:nowrap"><button class="btn" data-qr="${d.id}">${showQr === d.id ? 'Hide code' : 'Show code'}</button> <button class="btn" data-im="${d.id}">${window._stPhIm === d.id ? 'Hide' : 'Immich app'}</button> <button class="btn" data-rm="${d.id}">Remove</button></td></tr>
+          ${window._stPhIm === d.id ? `<tr><td colspan="3">${immichHelp(d, r.immich || {})}</td></tr>` : ''}
           ${showQr === d.id && d.url ? `<tr><td colspan="3"><div class="row" style="gap:16px;align-items:center;margin:6px 0 10px"><div id="stQr" style="background:#fff;padding:8px;border-radius:8px;line-height:0"></div>
           <div class="small">Scan with <b>${esc(d.name)}</b>'s camera, then Share › <b>Add to Home Screen</b>.<br>Or open: <code style="user-select:all;word-break:break-all">${esc(d.url)}</code><div class="muted">This link is only for this phone. If your computer moves to another network, show the code again.</div></div></div></td></tr>` : ''}`).join('')}</table>`
           : '<div class="muted small">No phones yet.</div>') +
@@ -111,6 +126,7 @@
         `<div class="row" style="margin-top:10px"><span>Save into the folder</span><input id="stPhDir" value="${esc(r.folder)}" style="width:14em"><span class="muted small">/ year /</span><button class="btn" id="stPhDirSave">Save</button></div>
         <div class="muted small">Inside your photos folder, so new photos show up like any other. ${fmtN(r.imported)} imported so far${r.last ? ', last ' + when(r.last) : ''}. Nothing on the phone is changed or deleted.</div>`;
       if (showQr && $('#stQr')) qrInto($('#stQr'), devs.find(d => d.id === showQr).url);
+      box.querySelectorAll('[data-im]').forEach(b => b.onclick = () => { window._stPhIm = window._stPhIm === b.dataset.im ? null : b.dataset.im; drawPhone(); });
       $('#stPhWifi').onchange = async e => { await post('/api/phone/wifi', { on: e.target.checked }); drawPhone(); };
       $('#stPhAdd').onclick = async () => { const j = await post('/api/phone/devices/add', { name: $('#stPhName').value }); window._stPhQr = j.added; drawPhone(); };
       box.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => { window._stPhQr = window._stPhQr === b.dataset.qr ? null : b.dataset.qr; drawPhone(); });

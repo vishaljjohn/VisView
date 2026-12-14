@@ -1,7 +1,7 @@
 ---
 title: Windows and Linux (the Python scanner), and iPhone import
 summary: How VisView runs on Windows and Linux — the Python scanner that writes the same index as the Mac scanner, the OpenCV YuNet/SFace face models and how their scores were mapped onto Apple's scale, offline place names, what is Mac-only, the launcher and CI — and how photos come in from an iPhone by cable (Mac app, ImageCaptureCore) or Wi-Fi phone backup (any system); search by description, subject cut-out and auto-straighten off the Mac.
-keywords: windows, linux, clip, multilingual, translation, ocr, paddleocr, family sharing, shared link, browse library, locked folder, onnx, search by description, isnet, u2net, cut-out, select subject, horizon, auto-straighten, geonames, towns, phone backup, immich, cross-platform, python scanner, scanner/facegroups.py, opencv, yunet, sface, face models, calibration, visview.py, requirements, recycle bin, trash, iphone, import, usb, cable, imagecapturecore, wifi upload, qr code, ledger, ci, github actions
+keywords: windows, linux, immich app, tailscale, background backup, sync stream, clip, multilingual, translation, ocr, paddleocr, family sharing, shared link, browse library, locked folder, onnx, search by description, isnet, u2net, cut-out, select subject, horizon, auto-straighten, geonames, towns, phone backup, immich, cross-platform, python scanner, scanner/facegroups.py, opencv, yunet, sface, face models, calibration, visview.py, requirements, recycle bin, trash, iphone, import, usb, cable, imagecapturecore, wifi upload, qr code, ledger, ci, github actions
 ---
 
 # Windows and Linux, and iPhone import (13 Dec 2026)
@@ -101,6 +101,16 @@ show nothing rather than failing.
     the page says so, so you can free space yourself.
 - The import folder ("iPhone" unless changed) is inside the photos folder, so imported photos are ordinary files there.
   The ledger is `phone-import.json` in the library's store.
+- **The Immich phone app** (`plugins/immichapi.py`, same listener): automatic background backup, at home or anywhere
+  with Tailscale (the phone and this computer signed in to one Tailscale account; Settings › iPhone › *Immich app* shows
+  the `*.ts.net` address, detected with `tailscale status --json`). Server URL, any email, the phone's app password.
+  VisView answers what the v3.x app calls, written from Immich's OpenAPI description (v3.4.2) and checked field by field
+  against it: `/.well-known/immich`, `server/*`, `auth/login` (token, also as the `immich_access_token` cookie), `users/me`,
+  `sync/stream` + `sync/ack`, `POST /assets` (multipart, streamed to disk) and asset thumbnail/original. The app counts a
+  photo as backed up when the server's synced list has one of its user's with the same SHA-1, so each upload is kept in
+  `immich.sqlite` with its SHA-1 and sent back as `AssetV2`; acknowledgements are kept per login, so each is sent once.
+  Files go through `store_upload` like every phone upload (no second copies). Each phone is its own Immich user; removing
+  it signs the app out. A Live Photo's video half is stored hidden and linked, as Immich does.
 - **Browse and share over Wi-Fi** (`plugins/sharing.py`, on the same listener). A phone's page links to `/u/<key>/lib`: the
   timeline, newest first, by month, with a year picker. Album ⋯ › *Share with family…* makes `/s/<token>` (optional
   password: PBKDF2, a cookie for 30 days; optional expiry; downloads on/off), listed in Settings › iPhone with Stop sharing.

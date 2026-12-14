@@ -27,8 +27,8 @@ Google Photos. Third-party code, models and data, and their licences: `CREDITS.m
 | Editing | Full editor, cut-out, AI edits on the Mac | Crop and rotate | Full editor and AI | Full editor |
 | Mac, Windows, Linux | All three | Any (as a server) | Web/phone | Mac only |
 
-**Where others are better:** Immich and Google Photos have real phone apps with background backup, several users, and
-access from anywhere; VisView is one person's library on one computer (phones connect over your home Wi-Fi only).
+**Where others are better:** Immich and Google Photos have several users, web access from anywhere and their own phone
+apps (VisView borrows Immich's app for backup); VisView is one person's library on one computer, which must be on.
 Ideas taken from Immich, Google Photos, Facet and others are listed in `docs/ideas-from-open-source.md` and `CREDITS.md`.
 
 ## Install
@@ -54,9 +54,9 @@ python visview.py              # Windows: or double-click VisView.bat · Linux: 
 It asks for your photos folder once and opens in your browser. For faces, press **Install** in Settings › People (39 MB).
 Optional: `ffmpeg` on the PATH plays every video format; `pip install rawpy` reads camera raw files.
 
-**Phones**: Settings › iPhone. Mac: import by cable, automatically. Anywhere: *Add a phone* for Immich-style **Wi-Fi
-backup** with no app (scan the code, pick photos, even all; nothing is stored twice) and **Browse your photos**: the whole
-timeline on the phone. **Family sharing**: album ⋯ › *Share with family…* makes a view-only link for your home Wi-Fi,
+**Phones**: Settings › iPhone. Mac: import by cable. *Add a phone*, then either back up from its web page (no app) or
+**use the free Immich phone app for automatic background backup**, also away from home through Tailscale (Settings shows
+the address and the phone's password). Nothing is stored twice; *Browse your photos* shows the whole timeline. **Family sharing**: album ⋯ › *Share with family…* makes a view-only link for your home Wi-Fi,
 with an optional password and expiry; Hidden photos are never shown. Details: docs/cross-platform.md.
 
 ## The Mac app

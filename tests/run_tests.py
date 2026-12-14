@@ -5,8 +5,10 @@ Usage: python3 tests/run_tests.py [--keep] [--quick] [--app] [--speed]   (--keep
 checks; --app: test the installed Mac app's copy of the server and scanner instead of this folder's; --speed: also
 tests/speed.py, timings on the real library)
 What it covers and how to add a check: docs/tests.md"""
+import base64
 import glob
 import gzip
+import hashlib
 import json
 import os
 import py_compile
@@ -516,6 +518,54 @@ def watch_checks(tmp):
         a.post("/api/shares/remove", {"id": sh.get("added")})
         check("Stopping sharing ends the link", lan("/list", cookie=sck)[0] == 404)
         a.post("/api/private/remove", {"files": [f1["id"]]})
+        print("Immich phone app (plugins/immichapi.py)")
+        st = a.post("/api/phone/devices/add", {"name": "Immich phone"})
+        dv = next((d for d in st.get("devices", []) if d["id"] == st.get("added")), {})
+        ib = "http://127.0.0.1:%d" % st["wifi"]["port"]
+
+        def im(p, body=None, tok=None, raw=None, ctype="application/json"):
+            hd = {"Content-Type": ctype} if (body is not None or raw is not None) else {}
+            if tok:
+                hd["Cookie"] = "immich_access_token=" + tok
+            data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+            req = urllib.request.Request(ib + p, data=data, method="POST" if data is not None else "GET", headers=hd)
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    return r.status, r.read()
+            except urllib.error.HTTPError as e:
+                return e.code, e.read()
+            except (urllib.error.URLError, ConnectionError) as e:
+                return 0, str(e).encode()
+        v = json.loads(im("/api/server/version")[1] or b"{}")
+        check("The Immich app finds a server (well-known, ping, version)", json.loads(im("/.well-known/immich")[1])["api"]["endpoint"] == "/api"
+              and json.loads(im("/api/server/ping")[1]) == {"res": "pong"} and v.get("major") == 3, v)
+        check("The app logs in only with the phone's app password", im("/api/auth/login", {"email": "a@b", "password": "nope"})[0] == 401
+              and bool(dv.get("app_password")))
+        lg = json.loads(im("/api/auth/login", {"email": "a@b", "password": dv.get("app_password", "")})[1] or b"{}")
+        tk = lg.get("accessToken")
+        me = json.loads(im("/api/users/me", tok=tk)[1] or b"{}")
+        check("After login it gets its user; without login nothing", me.get("id") == lg.get("userId") and im("/api/users/me")[0] == 401, lg)
+        idata = open(jpgs[0], "rb").read() + b"\0immich"
+        bd = "vvtestboundary"
+        mp = ("--%s\r\nContent-Disposition: form-data; name=\"fileCreatedAt\"\r\n\r\n2024-05-06T07:08:09.000Z\r\n--%s\r\n"
+              "Content-Disposition: form-data; name=\"assetData\"; filename=\"IMG_8001.JPG\"\r\n\r\n" % (bd, bd)).encode() + idata + ("\r\n--%s--\r\n" % bd).encode()
+        u1 = im("/api/assets", tok=tk, raw=mp, ctype="multipart/form-data; boundary=" + bd)
+        u2 = im("/api/assets", tok=tk, raw=mp, ctype="multipart/form-data; boundary=" + bd)
+        r1, r2 = json.loads(u1[1] or b"{}"), json.loads(u2[1] or b"{}")
+        check("An upload is saved; the same photo again is a duplicate", u1[0] == 201 and r1.get("status") == "created"
+              and u2[0] == 200 and r2.get("id") == r1.get("id"), (u1, u2))
+        ev = [json.loads(x) for x in im("/api/sync/stream", {"types": ["AuthUsersV2", "UsersV1", "AssetsV2"]}, tok=tk)[1].decode().split("\n") if x]
+        sha = base64.b64encode(hashlib.sha1(idata).digest()).decode()
+        av = [e["data"] for e in ev if e["type"] == "AssetV2"]
+        check("The sync list has it, with the SHA-1 the app matches on", len(av) == 1 and av[0]["checksum"] == sha and av[0]["ownerId"] == me.get("id"), ev)
+        im("/api/sync/ack", {"acks": [e["ack"] for e in ev]}, tok=tk)
+        ev2 = [json.loads(x)["type"] for x in im("/api/sync/stream", {"types": ["AssetsV2"]}, tok=tk)[1].decode().split("\n") if x]
+        check("After the app's acknowledgement it isn't sent again", ev2 == ["SyncCompleteV1"], ev2)
+        check("Its photo can be downloaded back", im("/api/assets/%s/original" % r1.get("id"), tok=tk)[1] == idata)
+        spare = a.post("/api/phone/devices/add", {"name": "Spare"}).get("added")   # keeps the listener on
+        a.post("/api/phone/devices/remove", {"id": dv.get("id")})
+        check("Removing the phone signs the app out", im("/api/users/me", tok=tk)[0] == 401)
+        a.post("/api/phone/devices/remove", {"id": spare})
         a.post("/api/phone/wifi", {"on": False})
     finally:
         srv.terminate()
