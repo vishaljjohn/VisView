@@ -1019,8 +1019,8 @@ async function welcomeStatus(tries = 0) {
 }
 
 // Timeline scrubber (like Google Photos): years down the right edge, spaced by how many photos each has; a marker
-// follows the scroll position; hovering or dragging shows the date and a small preview of that month's photos;
-// letting go (or a click) jumps there. The list is paged, so a jump reloads the grid from the end of that month.
+// follows the scroll position; hovering shows the date and a small preview of that month's photos; dragging scrolls
+// the photos along (month by month) and a click jumps there. The list is paged, so a jump reloads the grid from the end of that month.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 async function setupScrubber(grid, base) {
   const sc = $('#scrubber');
@@ -1107,13 +1107,23 @@ async function setupScrubber(grid, base) {
     scrollTo(0, 0); grid = g2;
     mark.style.top = mid(m); mark.hidden = false;
   };
-  let drag = false;
+  // dragging scrolls the photos along with the pointer: each new month under it reloads the grid there (at most every
+  // 150 ms, the last one always lands); letting go stays where it is
+  let drag = false, at = null, want = null, lastJ = 0, jT;
   const quiet = () => { sc.classList.remove('dragging', 'hovering'); shown = null; };
-  sc.onpointermove = e => { showAt(e); };
+  const follow2 = m => {
+    want = m;
+    if (m === at) return;
+    clearTimeout(jT);
+    const go = () => { if (want && want !== at) { at = want; lastJ = Date.now(); jump(want); } };
+    const wait = 150 - (Date.now() - lastJ);
+    if (wait <= 0) go(); else jT = setTimeout(go, wait);
+  };
+  sc.onpointermove = e => { const m = showAt(e); if (drag) follow2(m); };
   sc.onpointerleave = () => { if (!drag) quiet(); };
-  sc.onpointerdown = e => { drag = true; sc.setPointerCapture(e.pointerId); sc.classList.add('dragging'); showAt(e); e.preventDefault(); };
-  sc.onpointerup = e => { if (!drag) return; drag = false; const m = showAt(e); quiet(); jump(m); };
-  sc.onpointercancel = () => { drag = false; quiet(); };
+  sc.onpointerdown = e => { drag = true; at = null; sc.setPointerCapture(e.pointerId); sc.classList.add('dragging'); follow2(showAt(e)); e.preventDefault(); };
+  sc.onpointerup = e => { if (!drag) return; drag = false; clearTimeout(jT); const m = showAt(e); quiet(); if (m !== at) { at = m; jump(m); } };
+  sc.onpointercancel = () => { drag = false; clearTimeout(jT); quiet(); };
   // leaving the page hides the scrubber: stop listening then
   const stop = new MutationObserver(() => {
     if (sc.hidden) { removeEventListener('scroll', onScroll); removeEventListener('resize', drawYears); stop.disconnect(); }

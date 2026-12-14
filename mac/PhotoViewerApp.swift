@@ -270,6 +270,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     /// the port the viewer runs on (Settings › Advanced); 8766 unless that was taken or you chose another
     var serverPort: Int { let p = defaults.integer(forKey: "serverPort"); return (1024...65535).contains(p) ? p : 8766 }
 
+    /// the port is locked: changing it needs the Mac's password (or Touch ID), asked here in the app, so a page can't
+    /// change it by itself. Unlocking lasts 2 minutes. (VisView moving to a free port by itself needs nothing.)
+    var portUnlockedUntil = Date.distantPast
+
+    func askOwner(_ reason: String, _ done: @escaping (Bool) -> Void) {
+        let ctx = LAContext(); var err: NSError?
+        guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err) else { done(false); return }
+        ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { ok, _ in DispatchQueue.main.async { done(ok) } }
+    }
+
+    func unlockPort() {
+        askOwner("change the port VisView uses") { ok in
+            if ok { self.portUnlockedUntil = Date().addingTimeInterval(120) }
+            self.web.evaluateJavaScript("window.onPortUnlock && onPortUnlock(\(ok ? "true" : "false"))")
+        }
+    }
+
+    func requestPort(_ p: Int) {
+        guard (1024...65535).contains(p), p != serverPort else { return }
+        if Date() < portUnlockedUntil { portUnlockedUntil = .distantPast; setPort(p); return }
+        askOwner("change the port VisView uses") { ok in if ok { self.setPort(p) } }
+    }
+
     func setPort(_ p: Int) {
         guard (1024...65535).contains(p), p != serverPort else { return }
         defaults.set(p, forKey: "serverPort")
@@ -476,7 +499,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         if body.hasPrefix("savefiles:") { saveCopies(String(body.dropFirst(10))); return }
         if body.hasPrefix("sharefiles:") { shareMany(String(body.dropFirst(11))); return }
         if body.hasPrefix("notify:") { notify(String(body.dropFirst(7))); return }
-        if body.hasPrefix("port:") { setPort(Int(body.dropFirst(5)) ?? 0); return }
+        if body == "port:unlock" { unlockPort(); return }
+        if body.hasPrefix("port:") { requestPort(Int(body.dropFirst(5)) ?? 0); return }
         if body == "prefs" { sendPrefs(); return }
         if body == "iphone:import" { phone.importNow(); return }
         if body.hasPrefix("pref:") { setPref(String(body.dropFirst(5))); return }

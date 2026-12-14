@@ -215,7 +215,7 @@ It looks and works like Google Photos. Press **?** anywhere for the keyboard sho
   docs/reliability.md.
 - **Duplicate imports**: after a scan, "N new photos are copies of ones you already have · Review" (and a Mac notification).
 - The app runs on port **8766** (8765 is left free for Anki's AnkiConnect). If another program has it, VisView takes the next
-  free port by itself and keeps using it; choose one in Settings › Advanced. Without the app: `FACEGROUPS_PORT`.
+  free port by itself and keeps using it; choose one in Settings › Advanced (🔒 asks for the Mac's password). Without the app: `FACEGROUPS_PORT`.
 - **Places map**: Map, Satellite, Terrain and an Offline map that is built in (countries and 1,250 cities, works with no
   internet). Every area you look at is kept for offline use (up to 800 MB, oldest dropped first); *Save this area for
   offline* keeps a whole area at closer zooms. A place's pop-up opens it in Apple Maps (satellite) or Google Street View.

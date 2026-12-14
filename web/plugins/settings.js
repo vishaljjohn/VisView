@@ -177,10 +177,15 @@
     // Advanced
     const drawAdv = p => {
       const port = (p && p.port) || +location.port || 8766;
-      P('adv').innerHTML = `<div class="row"><b>Port</b><input type="number" id="stPort" min="1024" max="65535" value="${port}" style="width:100px" ${p ? '' : 'disabled'}><button class="btn" id="stPortSave" ${p ? '' : 'disabled'}>Use this port</button>
-          <span class="muted small">The viewer runs at <code>${esc(location.origin)}</code> on this Mac only. If another program takes the port, VisView moves to the next free one by itself and keeps it.</span></div>
+      const open = p && window._portOpen > Date.now();   // unlocked with the Mac's password, for 2 minutes
+      P('adv').innerHTML = `<div class="row"><b>Port</b><button class="btn" id="stPortLock" title="${open ? 'Unlocked' : 'Locked: click to change (asks for your Mac\'s password)'}" ${p ? '' : 'disabled'} style="min-width:0;padding:6px 10px">${open ? '🔓' : '🔒'}</button><input type="number" id="stPort" min="1024" max="65535" value="${port}" style="width:100px" ${open ? '' : 'disabled'}><button class="btn" id="stPortSave" ${open ? '' : 'disabled'}>Use this port</button>
+          <span class="muted small">The viewer runs at <code>${esc(location.origin)}</code> on this Mac only. ${p ? 'Changing it needs your Mac\'s password (🔒).' : 'Change it in the VisView app.'} If another program takes the port, VisView moves to the next free one by itself and keeps it.</span></div>
         <div class="row" style="margin-top:8px"><a class="btn" href="${esc(location.origin)}/" target="_blank">Open in your web browser</a>${p && p.version ? `<span class="muted small">Version ${esc(p.version)}</span>` : ''}</div>`;
-      if (p) $('#stPortSave').onclick = () => { const n = +$('#stPort').value; if (n >= 1024 && n <= 65535 && n !== port) msg('port:' + n); else toast('Choose a number from 1024 to 65535'); };
+      if (p) {
+        $('#stPortLock').onclick = () => { if (open) { window._portOpen = 0; drawAdv(p); } else msg('port:unlock'); };
+        window.onPortUnlock = ok => { window._portOpen = ok ? Date.now() + 120000 : 0; drawAdv(p); if (ok) { $('#stPort').focus(); setTimeout(() => { if (P('adv').isConnected) drawAdv(p); }, 120500); } };
+        $('#stPortSave').onclick = () => { const n = +$('#stPort').value; if (n >= 1024 && n <= 65535 && n !== port) { window._portOpen = 0; msg('port:' + n); } else toast('Choose a number from 1024 to 65535'); };
+      }
     };
     drawAdv(null);
     window.onAppPrefs = p => { if (autoBox.isConnected) { appP = p; drawAuto(p); drawAdv(p); drawPhone(); } };
