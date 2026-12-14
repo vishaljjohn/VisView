@@ -13,7 +13,7 @@
   // [key, title, icon, what it's for, extra search words]
   const SECTIONS = [
     ['lib', 'Library', '▦', 'Your photos folder, scanning for new photos, and what VisView has found.', 'scan rescan folder export json xmp count'],
-    ['look', 'Appearance', '◐', 'Theme, accent colour, photo size and video playback.', 'dark light theme colour color size autoplay'],
+    ['look', 'Appearance', '◐', 'Theme, accent colour, photo size, video playback and sidebar order.', 'dark light theme colour color size autoplay sidebar order arrange drag'],
     ['auto', 'Automation', '⟳', 'What VisView does by itself: new photos, login, menu bar, notifications.', 'watch login menu bar notification startup'],
     ['people', 'People', '☺', 'How faces are grouped and named, people memory and contacts.', 'faces grouping similarity names contacts hide birthdays'],
     ['phone', 'iPhone', '▯', 'Back up your phone by cable or Wi-Fi, use the Immich app, share with family.', 'phone backup wifi immich tailscale share family link qr'],
@@ -90,8 +90,11 @@
     if ($('#stCh')) $('#stCh').onclick = chooseFolder;
 
     // Appearance
-    P('look').innerHTML = appearanceHTML() + sw('stAutoplay', autoplayOn(), 'Play videos silently while scrolling', 'Like Google Photos: the videos near the middle of the screen play in their tiles.');
+    P('look').innerHTML = appearanceHTML() + sw('stAutoplay', autoplayOn(), 'Play videos silently while scrolling', 'Like Google Photos: the videos near the middle of the screen play in their tiles.') +
+      `<div class="st-sw"><div class="st-row" style="margin:0"><div class="grow"><b>Sidebar order</b><div class="muted small">Drag items in the sidebar (and the “Collections” heading) to arrange them the way you like.</div></div>
+        <button class="btn" id="stNavReset" ${localStorage.getItem('navOrder') ? '' : 'disabled'}>Reset order</button></div></div>`;
     bindAppearance(P('look'));
+    $('#stNavReset').onclick = () => window.resetNavOrder && resetNavOrder();
     $('#stAutoplay').onchange = e => { savePref('autoplay', e.target.checked ? '1' : '0'); };
 
     // Automation: the Mac app's options, then the library's

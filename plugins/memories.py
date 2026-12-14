@@ -328,7 +328,10 @@ def _build(c):
 def _cards(c):
     key = (datetime.date.today().isoformat(), c.execute("SELECT COUNT(*) FROM files").fetchone()[0],
            c.execute("SELECT COUNT(*), COALESCE(MAX(rowid),0) FROM person_birthdays").fetchone()[0],
-           c.execute("SELECT COALESCE(SUM(length(birthday)),0) FROM person_birthdays").fetchone()[0])
+           c.execute("SELECT COALESCE(SUM(length(birthday)),0) FROM person_birthdays").fetchone()[0],
+           # hiding a person (and their photos), hiding photos, or Google-edit pairs: memories are made again
+           c.execute("SELECT group_concat(id) FROM (SELECT id FROM persons WHERE hidden=1 ORDER BY id)").fetchone()[0],
+           c.execute("SELECT COUNT(*) FROM edit_hidden").fetchone()[0])
     with _lock:
         if _cache["key"] != key:
             _cache["cards"] = _build(c)

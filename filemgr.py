@@ -59,6 +59,13 @@ def _state(p):
         return "unknown"
     try:
         names = os.listdir(os.path.dirname(p))
+    except PermissionError:
+        # macOS doesn't let apps list the Trash (Full Disk Access), but looking up one file in it works. So when the
+        # Trash folder itself is there (the drive is connected) and the file isn't, it was emptied from the Trash.
+        try:
+            return "gone" if _in_trash(p) and os.path.isdir(os.path.dirname(p)) else "unknown"
+        except OSError:
+            return "unknown"
     except OSError:
         return "unknown"
     return "gone" if os.path.basename(p) not in names else "unknown"

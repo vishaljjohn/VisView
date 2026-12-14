@@ -140,13 +140,13 @@ async function pageTrash() {
     const n = groups.length;
     if (!await confirmDialog(`Delete ${n === 1 ? 'this item' : n + ' items'} permanently?`, `${n === 1 ? 'It is' : 'They are'} removed from the Mac's Trash too. <b>This can't be undone.</b>`, 'Delete permanently', true)) return;
     const x = await post('/api/deleted/purge', { groups });
-    toast(`Deleted ${x.count} permanently`); updateTrashCount(); setSelection(0); pageTrash();
+    toast(x.errors && x.errors.length ? `Deleted ${x.count}; couldn't delete ${x.errors.length}: ${x.errors[0]}` : `Deleted ${x.count} permanently`); updateTrashCount(); setSelection(0); pageTrash();
   };
   $('#trRestoreAll').onclick = () => doRestore(r.items.map(x => x.grp));
   $('#trEmpty').onclick = async () => {
     if (!await confirmDialog('Empty Recently deleted?', `All ${fmtN(r.items.length)} items (${fmtBytes(r.bytes)}) are deleted permanently, including from the Mac's Trash. <b>This can't be undone.</b>`, 'Delete all permanently', true)) return;
     const x = await post('/api/deleted/purge', { all: true });
-    toast(`Deleted ${x.count} permanently`); updateTrashCount(); pageTrash();
+    toast(x.errors && x.errors.length ? `Deleted ${x.count}; couldn't delete ${x.errors.length}: ${x.errors[0]}` : `Deleted ${x.count} permanently`); updateTrashCount(); pageTrash();
   };
 }
 function previewDeleted(it) {

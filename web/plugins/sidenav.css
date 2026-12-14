@@ -1,0 +1,5 @@
+/* Arrange the sidebar by dragging (web/plugins/sidenav.js) */
+#side > a[draggable="true"], #side > .nav-h[draggable="true"] { -webkit-user-drag: element; }
+#side > .nav-h[draggable="true"] { cursor: grab; }
+#side .nav-dragging { opacity: .35; }
+#side .nav-drop { height: 3px; margin: -1.5px 12px -1.5px 16px; border-radius: 2px; background: var(--accent); flex: none; pointer-events: none; }

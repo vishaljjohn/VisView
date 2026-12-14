@@ -13,10 +13,12 @@
     return r;
   }
   load();
-  // any box for a person's name ("Add a name", "Search or type a new name", Quick name…) gets the suggestions
+  // only boxes where you name a PERSON get the suggestions ("Add a name", "Search or type a new name", "Name…" when naming
+  // someone); never phone, album, folder, file or pet names (an allowlist, so a new box never shows contacts by accident)
+  const PERSON = /^(add a name|search or type a new name|name)\b/i;
   const hook = e => {
     const t = e.target;
-    if (t.tagName === 'INPUT' && !t.list && /name/i.test(t.placeholder || '') && !/filter|search people, places/i.test(t.placeholder)) t.setAttribute('list', 'contactNames');
+    if (t.tagName === 'INPUT' && !t.list && PERSON.test(t.placeholder || '')) t.setAttribute('list', 'contactNames');
   };
   document.addEventListener('focusin', hook);
   document.addEventListener('input', hook, true);   // (a box focused by code while the window is in the background gets no focus event)

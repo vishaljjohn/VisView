@@ -1,7 +1,7 @@
 """Settings tab support: preferences for the page that hold for every library, the storage the app uses, and keeping
 its databases compact.
 
-- UI preferences (theme, accent, photo size, bursts, autoplay, map style…): the page keeps them in the browser engine,
+- UI preferences (theme, accent, photo size, bursts, autoplay, map style, sidebar order…): the page keeps them in the browser engine,
   which keeps a separate copy per address (port). They're also saved in ~/Library/Application Support/VisView/ui-prefs.json
   (the index folder for test servers), so they come back after a port change, a new library or a reinstall.
   GET/POST /api/ui-prefs
@@ -21,7 +21,7 @@ import time
 
 CTX = {}
 _busy = {"running": False, "freed": 0, "at": 0}
-UI_KEYS = {"fg.theme", "fg.accent", "fg.gridZoom", "fgNoStack", "autoplay", "mapStyle"}
+UI_KEYS = {"fg.theme", "fg.accent", "fg.gridZoom", "fgNoStack", "autoplay", "mapStyle", "navOrder"}
 
 
 def init(ctx):
@@ -51,7 +51,7 @@ def save_prefs(body):
         if v is None:
             cur.pop(k, None)
         else:
-            cur[k] = str(v)[:40]
+            cur[k] = str(v)[:4000 if k == "navOrder" else 40]   # (the sidebar order is a list of every item)
     os.makedirs(os.path.dirname(_prefs_path()), exist_ok=True)
     tmp = _prefs_path() + ".tmp"
     with open(tmp, "w") as fh:

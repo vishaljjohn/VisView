@@ -419,6 +419,8 @@ def watch_checks(tmp):
             a.post("/api/person/hide", {"id": p0["id"], "hidden": True})
             n1, s1 = a.get("/api/photos?limit=1")["total"], a.get("/api/stats")["photos"]
             check("Hiding a person hides every photo they're in (timeline and counts)", mine > 0 and n1 == n0 - mine and s1 < s0, (n0, n1, mine, s0, s1))
+            mem = [m.get("title") for m in a.get("/api/memories2") if m.get("person") == p0["id"]]
+            check("...and every memory about them", not mem, mem)
             a.post("/api/person/hide", {"id": p0["id"], "hidden": False})
             check("Showing them again brings the photos back", a.get("/api/photos?limit=1")["total"] == n0)
         print("Phone backup (Wi-Fi)")

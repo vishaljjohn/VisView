@@ -145,6 +145,40 @@ def _in_library(size, sha=None, name=None):
     return None
 
 
+_VIDEO = {".mov", ".mp4", ".m4v", ".3gp", ".avi", ".mkv", ".webm", ".mts"}
+
+
+def _shot_stem(name):
+    """IMG_1234.HEIC, IMG_1234_Original.jpeg, IMG_1234 (2).JPG and IMG_1234(1).jpg are all img_1234"""
+    stem = os.path.splitext(os.path.basename(name))[0].lower().strip()
+    stem = re.sub(r"\s*\(\d+\)$", "", stem)
+    return re.sub(r"_original$", "", stem)
+
+
+def _same_shot(name, when):
+    """a library photo that is the same shot in another file (a Google Photos or AirDrop copy, a JPG of a HEIC...):
+    the same name, the same kind (photo or video) and taken at the same moment (to the second, or a whole number of
+    quarter hours apart: the same moment in another time zone). Phones reuse IMG_ numbers every 10,000 photos, and a
+    Live Photo's video has its photo's name, so the name alone is never enough. Its path or None."""
+    stem = _shot_stem(name or "")
+    if len(stem) < 4 or not when or when <= 0:
+        return None
+    vid = os.path.splitext(name)[1].lower() in _VIDEO
+    try:
+        c = CTX["db"]()
+        rows = c.execute("SELECT path, taken, kind FROM files WHERE status='ok' AND taken BETWEEN ? AND ?",
+                         (when - 14 * 3600 - 5, when + 14 * 3600 + 5)).fetchall()
+    except Exception:  # noqa: BLE001
+        return None
+    for path, taken, kind in rows:
+        if (kind == "video") != vid or _shot_stem(path) != stem:
+            continue
+        off = abs(float(taken) - when) % 900
+        if min(off, 900 - off) <= 2:
+            return path
+    return None
+
+
 def _wkey(name, size, mtime):
     return "%s|%d|%d" % (name.lower(), int(size), int(float(mtime or 0)))
 
@@ -167,7 +201,7 @@ def store_upload(tmp_path, name, mtime, sha, device=None, album=None, size=0):
     """move an uploaded file into the import folder; returns (status, library path)"""
     with LOCK:
         s = _load()
-        known = s["sha"].get(sha) or _in_library(size or os.path.getsize(tmp_path), sha=sha)
+        known = s["sha"].get(sha) or _in_library(size or os.path.getsize(tmp_path), sha=sha) or _same_shot(name, mtime)
         if known:
             os.remove(tmp_path)
             if device in s["devices"]:
@@ -360,7 +394,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 name, size, mt = _safe_name(str(x.get("n"))), int(x.get("s")), float(x.get("m") or 0)
             except (TypeError, ValueError, AttributeError):
                 continue
-            if _wkey(name, size, mt) in s["wkeys"] or _in_library(size, name=name):
+            if _wkey(name, size, mt) in s["wkeys"] or _in_library(size, name=name) or _same_shot(name, mt):
                 have.append(i)
         return self._send(200, {"have": have})
 

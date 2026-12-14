@@ -1571,12 +1571,15 @@ def api_memories(c):
 
 
 def api_albums(c):
+    # counts and covers leave out hidden photos (Hidden, people you hid, Google edit originals), like the album itself
+    hid = "NOT IN (SELECT file_id FROM edit_hidden)"
     out = rows(c, """SELECT a.id, a.name, a.created, COUNT(fi.id) AS n,
-                     COALESCE((SELECT f2.id FROM files f2 WHERE f2.path=a.cover_path),
-                              (SELECT f3.id FROM album_items i3 JOIN files f3 ON f3.path=i3.path WHERE i3.album_id=a.id ORDER BY f3.taken DESC LIMIT 1)) AS cover,
+                     COALESCE((SELECT f2.id FROM files f2 WHERE f2.path=a.cover_path AND f2.id %s),
+                              (SELECT f3.id FROM album_items i3 JOIN files f3 ON f3.path=i3.path WHERE i3.album_id=a.id AND f3.status='ok' AND f3.id %s
+                               ORDER BY f3.taken DESC LIMIT 1)) AS cover,
                      MIN(fi.taken) AS first, MAX(fi.taken) AS last
-                     FROM albums a LEFT JOIN album_items i ON i.album_id=a.id LEFT JOIN files fi ON fi.path=i.path
-                     GROUP BY a.id ORDER BY a.created DESC""")
+                     FROM albums a LEFT JOIN album_items i ON i.album_id=a.id LEFT JOIN files fi ON fi.path=i.path AND fi.status='ok' AND fi.id %s
+                     GROUP BY a.id ORDER BY a.created DESC""" % (hid, hid, hid))
     return {"albums": out}
 
 
