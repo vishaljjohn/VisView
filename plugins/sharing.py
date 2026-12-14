@@ -9,8 +9,9 @@ and its mobile timeline, with no account, cloud or app to install.
 
 Never shown through either: photos in Hidden (the locked folder), archived ones (library view), and anything you deleted.
 Photos are served by the app itself (the same thumbnails and previews; HEIC is converted), relayed by the Wi-Fi listener
-in plugins/phoneimport.py, which is the only part your network can reach. Plain HTTP on your own network: for family in
-the same home, not for the internet. Shares live in store/shares.json.
+in plugins/phoneimport.py, which is the only part your network can reach. Plain HTTP on your own network; a link can
+also be opened away from home, over https through Tailscale Funnel, when you choose so for it (plugins/publiclinks.py).
+Shares live in store/shares.json.
 
 GET  /api/shares                     {wifi, shares: [{id, album, name, url, password, expires, download, views, created}]}
 POST /api/shares/add {album, password?, days?, download?}  ·  POST /api/shares/remove {id}"""
@@ -80,15 +81,17 @@ def _has(c, table):
 def handle_get(path, q, c):
     if path != "/api/shares":
         return None
+    from plugins import publiclinks as pl
     s = _load()
     names = {r[0]: r[1] for r in c.execute("SELECT id, name FROM albums")}
     out = []
     for sid, sh in sorted(s["shares"].items(), key=lambda kv: -kv[1].get("created", 0)):
         out.append({"id": sid, "album": sh["album"], "name": names.get(sh["album"], "(album deleted)"), "url": _url("s", sh["token"]),
                     "password": bool(sh.get("pw")), "expires": sh.get("expires"), "expired": bool(sh.get("expires") and sh["expires"] < time.time()),
-                    "download": sh.get("download", True), "views": sh.get("views", 0), "created": sh.get("created")})
+                    "download": sh.get("download", True), "views": sh.get("views", 0), "created": sh.get("created"),
+                    "public": bool(sh.get("public")), "public_url": pl.url(sh["token"]) if sh.get("public") else None})
     from plugins import phoneimport as pi
-    return {"wifi": bool(pi.WIFI["srv"]), "shares": out}
+    return {"wifi": bool(pi.WIFI["srv"]), "shares": out, "away": pl.status()}
 
 
 def handle_post(path, body, c):
@@ -102,6 +105,7 @@ def handle_post(path, body, c):
         pw = str(body.get("password") or "")
         days = float(body.get("days") or 0)
         sh = {"album": album, "token": secrets.token_urlsafe(18), "created": time.time(), "download": bool(body.get("download", True)),
+              "public": bool(body.get("public")),
               "expires": time.time() + days * 86400 if days > 0 else None, "views": 0}
         if pw:
             salt = secrets.token_hex(16)
@@ -241,9 +245,13 @@ def _serve_scope(h, scope, rest, q, title, download):
 
 def lan_share(h, parts, q, post_body=None):
     """/s/<token>/…  (parts = ["s", token, …])"""
+    from plugins import publiclinks as pl
     sid, sh = _share(parts[1]) if len(parts) > 1 else (None, None)
     if not sid:
         return h._send(404, b"This link isn't shared any more.", "text/plain; charset=utf-8")
+    outside = pl.from_internet(h)
+    if outside and not sh.get("public"):
+        return h._send(404, b"This link only works on the home network.", "text/plain; charset=utf-8")
     if sh.get("expires") and sh["expires"] < time.time():
         return h._send(410, b"This link has expired.", "text/plain; charset=utf-8")
     c = CTX["db"]()
@@ -255,7 +263,7 @@ def lan_share(h, parts, q, post_body=None):
         if rest != ["auth"] or not sh.get("pw"):
             return h._send(404, {"error": "not found"})
         f = FAILS.get(sid, [0, 0])
-        if f[1] > time.time():
+        if f[1] > time.time() or (outside and not pl.auth_allowed()):
             return h._send(429, {"error": "Too many tries. Wait a minute."})
         try:
             pw = str(json.loads(post_body or b"{}").get("password") or "")
@@ -266,10 +274,12 @@ def lan_share(h, parts, q, post_body=None):
             if f[0] >= 5:
                 f[:] = [0, time.time() + 60]
             FAILS[sid] = f
+            if outside:
+                pl.auth_failed()
             return h._send(403, {"error": "Wrong password"})
         FAILS.pop(sid, None)
         tok = hmac.new(_load()["secret"].encode(), (sid + sh["pw"]["hash"]).encode(), "sha256").hexdigest()
-        h._cookie = "vvs_%s=%s; Path=/s/%s; HttpOnly; SameSite=Lax; Max-Age=2592000" % (sid, tok, parts[1])
+        h._cookie = "vvs_%s=%s; Path=/s/%s; HttpOnly; SameSite=Lax; Max-Age=2592000%s" % (sid, tok, parts[1], "; Secure" if outside else "")
         return h._send(200, {"ok": True})
     if not _cookie_ok(h, sid, sh):
         if rest == []:

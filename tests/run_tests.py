@@ -515,6 +515,20 @@ def watch_checks(tmp):
         check("Its photos are served; other photos and hidden ones are not",
               lan("/t/%d" % f0["id"], cookie=sck)[0] == 200 and lan("/t/%d" % f1["id"], cookie=sck)[0] == 404
               and lan("/t/%d" % ph[2]["id"], cookie=sck)[0] == 404)
+        def outside(p, data=None):   # as Tailscale Funnel passes on a request from the internet
+            req = urllib.request.Request("http://127.0.0.1:%d%s" % (su.port or 0, p), data=data, method="POST" if data else "GET",
+                                         headers={"Tailscale-Funnel-Request": "?1"})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    return r.status
+            except urllib.error.HTTPError as e:
+                return e.code
+        check("From the internet a home-only link answers nothing", outside(su.path) == 404)
+        check("…and nothing but family links is reachable (no phone pages, no Immich API)",
+              outside("/api/server/ping") == 404 and outside("/.well-known/immich") == 404)
+        a.post("/api/shares/public/link", {"id": sh.get("added"), "on": True})
+        check("A link marked away-from-home opens from the internet (still behind its password)",
+              outside(su.path) == 200 and outside(su.path + "/list") == 401)
         a.post("/api/shares/remove", {"id": sh.get("added")})
         check("Stopping sharing ends the link", lan("/list", cookie=sck)[0] == 404)
         a.post("/api/private/remove", {"files": [f1["id"]]})

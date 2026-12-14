@@ -289,6 +289,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(b)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")   # links carry their key: never pass it on to other sites
+        self.send_header("X-Robots-Tag", "noindex")
         self.end_headers()
         self.wfile.write(b)
 
@@ -296,15 +298,29 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         p = urllib.parse.urlsplit(self.path).path
         return p.startswith("/api/") or p == "/.well-known/immich"
 
+    def _outside_blocked(self):
+        """from the internet (Tailscale Funnel) only family links (/s/…) answer (plugins/publiclinks.py)"""
+        from plugins import publiclinks
+        if publiclinks.from_internet(self) and not urllib.parse.urlsplit(self.path).path.startswith("/s/"):
+            self._send(404, b"Not found", "text/plain")
+            return True
+        return False
+
     def do_PUT(self):
+        if self._outside_blocked():
+            return None
         from plugins import immichapi
         return immichapi.handle(self, "PUT") if self._immich() else self._send(404, {"error": "not found"})
 
     def do_DELETE(self):
+        if self._outside_blocked():
+            return None
         from plugins import immichapi
         return immichapi.handle(self, "DELETE") if self._immich() else self._send(404, {"error": "not found"})
 
     def do_GET(self):
+        if self._outside_blocked():
+            return None
         if self._immich():   # the Immich phone app (plugins/immichapi.py)
             from plugins import immichapi
             return immichapi.handle(self, "GET")
@@ -349,6 +365,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         return self._send(200, {"have": have})
 
     def do_POST(self):
+        if self._outside_blocked():
+            return None
         if self._immich():
             from plugins import immichapi
             return immichapi.handle(self, "POST")

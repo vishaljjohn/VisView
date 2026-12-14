@@ -1,7 +1,7 @@
 ---
 title: Windows and Linux (the Python scanner), and iPhone import
 summary: How VisView runs on Windows and Linux — the Python scanner that writes the same index as the Mac scanner, the OpenCV YuNet/SFace face models and how their scores were mapped onto Apple's scale, offline place names, what is Mac-only, the launcher and CI — and how photos come in from an iPhone by cable (Mac app, ImageCaptureCore) or Wi-Fi phone backup (any system); search by description, subject cut-out and auto-straighten off the Mac.
-keywords: windows, linux, immich app, tailscale, immich timeline, background backup, sync stream, clip, multilingual, translation, ocr, paddleocr, family sharing, shared link, browse library, locked folder, onnx, search by description, isnet, u2net, cut-out, select subject, horizon, auto-straighten, geonames, towns, phone backup, immich, cross-platform, python scanner, scanner/facegroups.py, opencv, yunet, sface, face models, calibration, visview.py, requirements, recycle bin, trash, iphone, import, usb, cable, imagecapturecore, wifi upload, qr code, ledger, ci, github actions
+keywords: windows, linux, funnel, family links away, immich app, tailscale, immich timeline, background backup, sync stream, clip, multilingual, translation, ocr, paddleocr, family sharing, shared link, browse library, locked folder, onnx, search by description, isnet, u2net, cut-out, select subject, horizon, auto-straighten, geonames, towns, phone backup, immich, cross-platform, python scanner, scanner/facegroups.py, opencv, yunet, sface, face models, calibration, visview.py, requirements, recycle bin, trash, iphone, import, usb, cable, imagecapturecore, wifi upload, qr code, ledger, ci, github actions
 ---
 
 # Windows and Linux, and iPhone import (13 Dec 2026)
@@ -122,3 +122,9 @@ show nothing rather than failing.
   password: PBKDF2, a cookie for 30 days; optional expiry; downloads on/off), listed in Settings › iPhone with Stop sharing.
   Thumbnails, previews and originals are relayed from the app's own server, so HEIC is converted and the locked folder is
   respected; Hidden, archived (library view) and deleted photos are never reachable, and a link only reaches its album.
+  **Away from home** (`plugins/publiclinks.py`): per link, *away from home too* gives it
+  `https://<computer>.<tailnet>.ts.net/s/<key>` via Tailscale Funnel (`tailscale funnel --bg --set-path /s/ …`, only
+  that path). Requests Funnel passes on (header `Tailscale-Funnel-Request`, or a forwarded non-private address) may
+  reach only `/s/…` links marked for it: phone pages and the Immich API answer 404. Password cookies get `Secure`;
+  wrong passwords: 5 per link then a minute's pause, 30 in 10 minutes across links; `Referrer-Policy: no-referrer`.
+  The first time, Tailscale shows a page for the account owner to allow Funnel and https; Settings links to it.
