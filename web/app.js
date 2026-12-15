@@ -1331,22 +1331,45 @@ async function pageFaces(pid) {
   load(true);
 }
 
-// review: "Is this the same person?"
-const R = { skip: [], cur: null, person: null };
+// review: "Is this the same person?" One kind of question at a time (tabs; it moves on only when that kind runs out),
+// always the same three answers where Yes means "the same person", and Back (B) takes the last answer back.
+const R = { skip: [], cur: null, person: null, type: '', hist: [] };
+const RV_KINDS = [['face', 'One face'], ['pair', 'Two groups'], ['split', 'Mixed groups']];
+const RV_NAMES = { face: '“Is this them?”', pair: '“Are these the same person?”', split: '“Is this all one person?”' };
 async function pageReview(q) {
-  R.person = q.get('person') || ''; R.skip = [];
+  R.person = q.get('person') || ''; R.skip = []; R.hist = [];
+  R.type = q.get('type') || localStorage.rvType || '';
   nextQuestion();
 }
-async function nextQuestion() {
+async function nextQuestion(show) {
   const v = view(), nav0 = S.nav;
-  let r;
-  try { r = await api('/api/review/next?' + qs({ skip: R.skip.join(','), person: R.person })); } catch (e) { v.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  let r = show;
+  if (!r) {
+    try {
+      // first visit: start with the first kind that has questions; after that the kind only changes when you pick a tab
+      if (!R.type) {
+        const c0 = (await api('/api/review/next?' + qs({ person: R.person, type: 'face' }))).counts || {};
+        R.type = RV_KINDS.map(k => k[0]).find(k => c0[k] > 0) || 'face';
+      }
+      r = await api('/api/review/next?' + qs({ skip: R.skip.join(','), person: R.person, type: R.type }));
+    } catch (e) { v.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  }
   if (nav0 !== S.nav) return;
   R.cur = r;
   [$('#reviewBadge'), $('#reviewBadge2')].forEach(b => { b.hidden = !r.remaining; b.textContent = r.remaining > 999 ? '999+' : r.remaining; });
   if (!S.route.startsWith('review')) return;
-  const head = `<div class="ptitle"><h1>Is this the same person?</h1><div class="grow"></div><span class="muted">${fmtN(r.remaining)} questions left</span>${R.person ? '<a class="btn" href="#/review">All people</a>' : ''}</div>`;
-  if (r.type === 'done') { v.innerHTML = head + '<div class="empty">✓ All caught up. New questions appear after the next scan or regroup.<br><br><a class="btn" href="#/people">Go to People</a></div>'; return; }
+  const cnt = r.counts || {};
+  const tabs = `<div class="tabs rv-tabs">${RV_KINDS.map(([k, l]) => `<button data-k="${k}" class="${(R.type || 'face') === k ? 'on' : ''}">${l} <span class="muted">${fmtN(cnt[k] || 0)}</span></button>`).join('')}</div>`;
+  const head = `<div class="ptitle"><h1>Is this the same person?</h1><div class="grow"></div><span class="muted">${fmtN(r.remaining)} questions left</span>${R.person ? '<a class="btn" href="#/review">All people</a>' : ''}</div>` + tabs;
+  const bindTabs = () => $$('.rv-tabs [data-k]', v).forEach(b => b.onclick = () => { R.type = localStorage.rvType = b.dataset.k; R.skip = []; nextQuestion(); });
+  if (r.type === 'done') {
+    // this kind is finished: say so, and let you pick the next kind (it never switches by itself)
+    const others = RV_KINDS.filter(([k]) => k !== R.type && cnt[k] > 0);
+    v.innerHTML = head + `<div class="empty">✓ ${others.length ? `No more ${RV_NAMES[R.type]} questions${R.skip.length ? ' (except the ones you skipped)' : ''}.` : 'All caught up. New questions appear after the next scan or regroup.'}<br><br>
+      ${R.hist.length ? '<button class="btn" id="rvBack">← Back</button> ' : ''}${others.map(([k, l]) => `<button class="btn filled" data-k="${k}">Continue with ${l} (${fmtN(cnt[k])})</button> `).join('')}<a class="btn" href="#/people">Go to People</a></div>`;
+    $$('.empty [data-k]', v).forEach(b => b.onclick = () => { R.type = localStorage.rvType = b.dataset.k; R.skip = []; nextQuestion(); });
+    bindTabs(); if ($('#rvBack')) $('#rvBack').onclick = goBack; return;
+  }
   // every kind of question has the same two rows of five faces, so the page doesn't move from one question to the next
   const slots = (ids, more, first) => {
     const cells = ids.slice(0, more ? 4 : 5).map((id, i) => first && i === 0 ? first : `<img src="${faceURL(id)}">`);
@@ -1356,37 +1379,53 @@ async function nextQuestion() {
   };
   const row = (lbl, sub, ids, total, first) => `<div class="rvrow"><div class="lbl">${lbl}<div class="muted small">${sub}</div></div>
     <div class="rv-slots">${slots(ids, total > 5 ? total - 4 : 0, first)}</div></div>`;
-  const ans = (y, n) => `<div class="answers"><button class="btn filled" data-a="yes">${y}<span class="kbd">Y</span></button><button class="btn" data-a="no">${n}<span class="kbd">N</span></button><button class="btn" data-a="skip">Not sure<span class="kbd">S</span></button></div>`;
+  const ans = () => `<div class="answers"><button class="btn rv-back" id="rvBack" ${R.hist.length ? '' : 'disabled'} title="Take back your last answer (B)">← Back<span class="kbd">B</span></button><button class="btn filled" data-a="yes">Yes<span class="kbd">Y</span></button><button class="btn" data-a="no">No<span class="kbd">N</span></button><button class="btn" data-a="skip">Not sure<span class="kbd">S</span></button></div>`;
   const page = (qtext, sub, rows, answers, foot) => { v.innerHTML = head + `<div class="review"><div class="q">${qtext}</div><div class="rv-sub muted">${sub}</div>${rows}${answers}<div class="rv-foot muted small">${foot}</div></div>`; };
   if (r.type === 'split') {
-    page('Are these two different people?', `All of these are in <a href="#/person/${r.person.id}">${esc(r.person.label)}</a>, but they look like two groups.`,
-      row(esc(r.person.label), nItems(r.na, 'face'), r.a, r.na) + row('Maybe someone else', nItems(r.nb, 'face'), r.b, r.nb),
-      ans('Yes, split them', 'No, same person'), 'Splitting moves the second row\'s faces to a new person you can name. Nothing is deleted.');
+    page(`Is this all <b>${esc(r.person.label)}</b>?`, `Both rows are in <a href="#/person/${r.person.id}">${esc(r.person.label)}</a>, but they look like two groups.`,
+      row(esc(r.person.label), nItems(r.na, 'face'), r.a, r.na) + row('These too?', nItems(r.nb, 'face'), r.b, r.nb),
+      ans(), 'No moves the second row to a new person you can name. Nothing is deleted.');
   } else if (r.type === 'face') {
     page(`Is this <b>${esc(r.person.label)}</b>?`, 'The face on top, and photos of them below. Click the face to open its photo.',
       row('This face', '1 face', [r.face], 1, `<img src="${faceURL(r.face)}" class="rv-this" id="rvFace" title="Open the photo">`) +
       row(`<a href="#/person/${r.person.id}">${esc(r.person.label)}</a>`, nItems(r.person.nfiles, 'photo'), r.person.samples, r.person.samples.length),
-      ans('Yes', 'No'), 'Your answers are saved and used every time faces are regrouped.');
+      ans(), 'Your answers are saved and used every time faces are regrouped.');
     $('#rvFace').onclick = () => openFile(r.file);
   } else {
     page('Are these the same person?', '&nbsp;',
       row(`<a href="#/person/${r.a.id}">${esc(r.a.label)}</a>`, nItems(r.a.nfiles, 'photo'), r.a.samples, Math.min(5, r.a.samples.length)) +
       row(`<a href="#/person/${r.b.id}">${esc(r.b.label)}</a>`, nItems(r.b.nfiles, 'photo'), r.b.samples, Math.min(5, r.b.samples.length)),
-      ans('Yes, same', 'No'), 'Your answers are saved and used every time faces are regrouped.');
+      ans(), 'Yes merges them into one person. Your answers are saved and used every time faces are regrouped.');
   }
   $$('[data-a]', v).forEach(b => b.onclick = () => answer(b.dataset.a));
+  $('#rvBack', v).onclick = goBack;
+  bindTabs();
+}
+async function goBack() {
+  const h = R.hist.pop(); if (!h || R.busy) return;
+  R.busy = true;
+  try {
+    if (h.a === 'skip') R.skip = R.skip.filter(k => k !== h.q.key);
+    else { await post('/api/review/undo', {}); S.people = null; }
+    if (h.newPerson) toast('Split taken back');
+    R.type = h.type;
+    nextQuestion(h.q);
+  } catch (e) { toast(e.message); } finally { R.busy = false; }
 }
 async function answer(a) {
   const r = R.cur; if (!r || r.type === 'done' || R.busy) return;
   R.busy = true;
   try {
+    const h = { q: r, a, type: R.type };
     if (a === 'skip') R.skip.push(r.key);
     else if (r.type === 'face') await post('/api/review/answer', { type: 'face', face: r.face, person: r.person.id, answer: a });
     else if (r.type === 'split') {
-      const res = await post('/api/review/answer', { type: 'split', person: r.person.id, answer: a });
-      if (res && res.new) toast('Split into two people.', 'Name the new person', () => { location.hash = '#/person/' + res.new; });
+      // "Is this all one person?": No splits them (the server's question is "split them?")
+      const res = await post('/api/review/answer', { type: 'split', person: r.person.id, answer: a === 'yes' ? 'no' : 'yes' });
+      if (res && res.new) { h.newPerson = res.new; toast('Split into two people.', 'Name the new person', () => { location.hash = '#/person/' + res.new; }); }
     }
     else await post('/api/review/answer', { type: 'pair', a: r.a.id, b: r.b.id, answer: a });
+    R.hist.push(h); if (R.hist.length > 30) R.hist.shift();
     if (a !== 'skip') { S.people = null; }
     await nextQuestion();
   } catch (e) { } finally { R.busy = false; }
@@ -1746,6 +1785,7 @@ document.addEventListener('keydown', e => {
   if (e.key === '/') { e.preventDefault(); $('#search').focus(); return; }
   if (e.key === '?') { showKeys(); return; }
   if (e.key === 'Escape' && S.selection) { S.selection.onClear(); return; }
+  if (S.route.startsWith('review') && R.hist.length && (e.key.toLowerCase() === 'b' || e.key === 'Backspace' || (e.key.toLowerCase() === 'z' && (e.metaKey || e.ctrlKey)))) { e.preventDefault(); goBack(); return; }
   if (S.route.startsWith('review') && R.cur && R.cur.type !== 'done') {
     const k = { y: 'yes', n: 'no', s: 'skip', x: 'ignore' }[e.key.toLowerCase()];
     if (k && (k !== 'ignore' || R.cur.type === 'face')) answer(k);

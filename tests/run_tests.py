@@ -423,6 +423,15 @@ def watch_checks(tmp):
             check("...and every memory about them", not mem, mem)
             a.post("/api/person/hide", {"id": p0["id"], "hidden": False})
             check("Showing them again brings the photos back", a.get("/api/photos?limit=1")["total"] == n0)
+        print("Is this them?: one kind at a time, and Back")
+        q1 = a.get("/api/review/next?type=face")
+        check("Questions come one kind at a time, with counts", q1.get("type") in ("face", "done") and "counts" in q1, q1.get("type"))
+        if q1.get("type") == "face":
+            left = q1["counts"]["face"]
+            a.post("/api/review/answer", {"type": "face", "face": q1["face"], "person": q1["person"]["id"], "answer": "no"})
+            a.post("/api/review/undo", {})
+            q2 = a.get("/api/review/next?type=face")
+            check("Back takes an answer back (the same question again)", q2.get("key") == q1["key"] and q2["counts"]["face"] == left, (q1.get("key"), q2.get("key")))
         print("Duplicates and Recently deleted")
         dg = a.get("/api/cleanup/dupes")
         check("Clean up lists duplicate groups (with copies saved under the same name)", isinstance(dg.get("groups"), list), dg)

@@ -201,6 +201,8 @@ body.has-scrubber #view { padding-right: 60px; }
 .review .splitrow .faces { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .review .splitrow img { width: 76px; height: 76px; border-radius: 12px; object-fit: cover; }
 .review .answers { display: flex; gap: 12px; justify-content: center; margin: 30px 0 12px; }
+.rv-tabs { margin: 0 0 6px; }
+.review .answers .rv-back:disabled { opacity: .35; }
 .review .answers .btn { height: 44px; padding: 0 30px; font-size: 15px; border-radius: 22px; }
 .pairrow { display: flex; gap: 8px; justify-content: center; align-items: center; margin: 10px 0; }
 .pairrow img { width: 96px; height: 96px; border-radius: 14px; object-fit: cover; }

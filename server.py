@@ -1692,7 +1692,24 @@ def api_years(c):
 SMALL_PERSON = 15   # questions: named people first, then big groups; people with fewer photos than this come last
 
 
+def review_counts(c, only=""):
+    """questions left of each kind ("face": is this face X?, "pair": two groups, one person?, "split": one group, two people?)"""
+    w, a = (" AND p.id=?", [int(only)]) if only else ("", [])
+    return {"face": c.execute("SELECT COUNT(*) FROM review_faces r JOIN persons p ON p.id=r.person_id WHERE p.hidden=0" + w, a).fetchone()[0],
+            "pair": c.execute("""SELECT COUNT(*) FROM person_pairs pp JOIN persons p ON p.id=pp.a JOIN persons pb ON pb.id=pp.b
+                                 WHERE p.hidden=0 AND pb.hidden=0 AND p.nfaces>0 AND pb.nfaces>0""" + (" AND (pp.a=? OR pp.b=?)" if only else ""), a * 2).fetchone()[0],
+            "split": c.execute("SELECT COUNT(*) FROM person_splits ps JOIN persons p ON p.id=ps.person_id WHERE p.hidden=0 AND p.nfaces>0" + w, a).fetchone()[0]}
+
+
 def api_review_next(c, q):
+    """the next question; ?type=face|pair|split asks for that kind only (the page keeps to one kind until it runs out)"""
+    out = _review_next(c, q)
+    out["counts"] = review_counts(c, q.get("person", [""])[0])
+    return out
+
+
+def _review_next(c, q):
+    want = q.get("type", [""])[0]
     skip = [int(x) for x in q.get("skip", [""])[0].split(",") if x]
     # face questions: borderline faces, best candidates first
     sk = ",".join(str(x) for x in skip) or "0"
@@ -1713,13 +1730,15 @@ def api_review_next(c, q):
         return person_samples(c, pid, n)
 
     sw, sa = (" AND ps.person_id=?", [int(only)]) if only else ("", [])
-    for r in rows(c, """SELECT ps.person_id, ps.a, ps.b FROM person_splits ps JOIN persons p ON p.id=ps.person_id
+    for r in (rows(c, """SELECT ps.person_id, ps.a, ps.b FROM person_splits ps JOIN persons p ON p.id=ps.person_id
                          WHERE p.hidden=0 AND p.nfaces>0 AND -2000000000-ps.person_id NOT IN (%s)%s
-                         ORDER BY (p.name IS NULL), p.nfiles DESC LIMIT 5""" % (sk, sw), sa):
+                         ORDER BY (p.name IS NULL), p.nfiles DESC LIMIT 5""" % (sk, sw), sa) if want in ("", "split") else []):
         q2 = split_question(c, r["person_id"], json_list(r["a"]), json_list(r["b"]))
         if q2:
             q2["remaining"] = remaining
             return q2
+    if want == "split":
+        return {"type": "done", "remaining": remaining}
 
     def pinfo(pid):
         p = dict(c.execute("SELECT id, name, suggested, nfaces, nfiles FROM persons WHERE id=?", (pid,)).fetchone())
@@ -1729,7 +1748,11 @@ def api_review_next(c, q):
 
     # alternate: prefer pair questions when they are strong (they fix many faces at once)
     # ...but a question about named or often-seen people always comes before one about people with only a few photos
-    if pq and fq and pq[0]["big"] != fq[0]["big"]:
+    if want in ("face", "pair"):
+        use_pair = want == "pair" and bool(pq)
+        if want == "pair" and not pq:
+            return {"type": "done", "remaining": remaining}
+    elif pq and fq and pq[0]["big"] != fq[0]["big"]:
         use_pair = bool(pq[0]["big"])
     else:
         use_pair = bool(pq) and (not fq or pq[0]["sim"] >= (fq[0]["sim"] - 0.02) or len(skip) % 3 == 2)
@@ -1741,6 +1764,63 @@ def api_review_next(c, q):
         return {"type": "face", "face": r["face_id"], "file": r["file_id"], "person": pinfo(r["person_id"]),
                 "sim": r["sim"], "kind": r["kind"], "key": r["face_id"], "remaining": remaining}
     return {"type": "done", "remaining": 0}
+
+
+_review_undo = []   # what each answer changed, newest last (Back on "Is this them?"); kept while the viewer runs
+
+
+def _rv_tables(pids, fids):
+    P = ",".join(str(int(p)) for p in pids) or "-1"
+    F = ",".join(str(int(f)) for f in fids) or "-1"
+    return {"persons": "id IN (%s)" % P,
+            "review_faces": "person_id IN (%s) OR face_id IN (%s)" % (P, F),
+            "person_pairs": "a IN (%s) OR b IN (%s)" % (P, P),
+            "person_splits": "person_id IN (%s)" % P,
+            "not_same": "a IN (%s) OR b IN (%s)" % (P, P)}
+
+
+def review_snapshot(c, pids, fids):
+    """the rows an answer about these people/faces can change, so Back can put them back exactly"""
+    pids = sorted({int(p) for p in pids if p})
+    fids = sorted({int(f) for f in fids})
+    snap = {"pids": pids, "fids": fids, "tables": {},
+            "max_person": c.execute("SELECT COALESCE(MAX(id),0) FROM persons").fetchone()[0],
+            "answers": c.execute("SELECT COALESCE(MAX(rowid),0) FROM answers").fetchone()[0]}
+    for t, w in _rv_tables(pids, fids).items():
+        cur = c.execute("SELECT * FROM %s WHERE %s" % (t, w))
+        snap["tables"][t] = ([d[0] for d in cur.description], [list(r) for r in cur.fetchall()])
+    like = " OR ".join("rejected LIKE '%%%d%%'" % p for p in pids) or "0"
+    snap["faces"] = [list(r) for r in c.execute("SELECT id, person_id, locked, ignored, rejected FROM faces WHERE person_id IN (%s) OR id IN (%s) OR %s"
+                                               % (",".join(map(str, pids)) or "-1", ",".join(map(str, fids)) or "-1", like))]
+    return snap
+
+
+def review_restore(c, s):
+    new = [r[0] for r in c.execute("SELECT id FROM persons WHERE id > ?", (s["max_person"],))]   # a split's new person
+    # people first (a merged-away person comes back before its faces point at it again), updated in place
+    cols, rws = s["tables"]["persons"]
+    for r in rws:
+        if c.execute("SELECT 1 FROM persons WHERE id=?", (r[0],)).fetchone():
+            c.execute("UPDATE persons SET %s WHERE id=?" % ",".join("%s=?" % k for k in cols[1:]), list(r[1:]) + [r[0]])
+        else:
+            c.execute("INSERT INTO persons (%s) VALUES (%s)" % (",".join(cols), ",".join("?" * len(cols))), r)
+    for fid, pid, locked, ignored, rej in s["faces"]:
+        c.execute("UPDATE faces SET person_id=?, locked=?, ignored=?, rejected=? WHERE id=?", (pid, locked, ignored, rej, fid))
+    if new:
+        q = ",".join(str(int(n)) for n in new)
+        c.execute("UPDATE faces SET person_id=NULL WHERE person_id IN (%s)" % q)
+        for t in ("not_same", "person_pairs"):
+            c.execute("DELETE FROM %s WHERE a IN (%s) OR b IN (%s)" % (t, q, q))
+        c.execute("DELETE FROM review_faces WHERE person_id IN (%s)" % q)
+        c.execute("DELETE FROM persons WHERE id IN (%s)" % q)
+    for t, w in _rv_tables(s["pids"], s["fids"]).items():
+        if t == "persons":
+            continue
+        cols, rws = s["tables"][t]
+        c.execute("DELETE FROM %s WHERE %s" % (t, w))
+        for r in rws:
+            c.execute("INSERT OR REPLACE INTO %s (%s) VALUES (%s)" % (t, ",".join(cols), ",".join("?" * len(cols))), r)
+    c.execute("DELETE FROM answers WHERE rowid > ?", (s["answers"],))
 
 
 def split_samples(c, pid, ids, n=8):
@@ -1959,8 +2039,20 @@ def handle_post(path, body):
         elif path == "/api/faces/confirm":
             for fid in body["faces"]:
                 c.execute("UPDATE faces SET locked=1 WHERE id=? AND person_id IS NOT NULL", (fid,))
+        elif path == "/api/review/undo":   # Back: the last answer on "Is this them?" is taken back
+            if not _review_undo:
+                raise ValueError("Nothing to go back to")
+            review_restore(c, _review_undo.pop())
+            out["left"] = len(_review_undo)
         elif path == "/api/review/answer":
             ans = body["answer"]
+            if body["type"] == "face":
+                old = c.execute("SELECT person_id FROM faces WHERE id=?", (int(body["face"]),)).fetchone()
+                snap = review_snapshot(c, [body["person"], old and old[0]], [body["face"]])
+            else:
+                snap = review_snapshot(c, [body.get("person"), body.get("a"), body.get("b")], [])
+            _review_undo.append(snap)
+            del _review_undo[:-30]
             if body["type"] == "face":
                 fid, pid = int(body["face"]), int(body["person"])
                 if ans == "yes":
