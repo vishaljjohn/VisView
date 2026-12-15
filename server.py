@@ -143,10 +143,12 @@ CREATE VIEW burst_extra AS SELECT s.file_id, s.grp FROM similar_groups s
 -- the Immich app too, until you show them again
 CREATE TABLE IF NOT EXISTS gp_edit_originals (file_id INTEGER PRIMARY KEY);
 DROP VIEW IF EXISTS edit_hidden;
-CREATE VIEW edit_hidden AS SELECT f.id AS file_id FROM edits e JOIN files f ON f.path=e.orig_path
+DROP VIEW IF EXISTS edit_hidden_base;
+CREATE VIEW edit_hidden_base AS SELECT f.id AS file_id FROM edits e JOIN files f ON f.path=e.orig_path
   WHERE e.mode='replace' AND EXISTS (SELECT 1 FROM files f2 WHERE f2.path=e.edit_path AND f2.status='ok')
   UNION SELECT f.id FROM private_files p JOIN files f ON f.path=p.path
-  UNION SELECT file_id FROM gp_edit_originals
+  UNION SELECT file_id FROM gp_edit_originals;
+CREATE VIEW edit_hidden AS SELECT file_id FROM edit_hidden_base
   UNION SELECT fc.file_id FROM faces fc JOIN persons hp ON hp.id=fc.person_id WHERE hp.hidden=1 AND COALESCE(fc.ignored, 0)=0;
 """
 
@@ -605,20 +607,22 @@ VISF = VIS.replace("status=", "fi.status=").replace("id NOT", "fi.id NOT")
 
 
 def person_counts(c):
-    """{person_id: (photos, videos)} of the files that person's page lists"""
+    """{person_id: (photos, videos, newest file id)} of the files that person's page lists; a higher id was added later.
+    A hidden person's own photos are hidden everywhere else, so they are counted without that rule."""
     out = {}
-    for pid, ph, vd in c.execute("""SELECT d.person_id, SUM(fi.kind='photo'), SUM(fi.kind='video')
-        FROM (SELECT DISTINCT person_id, file_id FROM faces WHERE person_id IS NOT NULL) d JOIN files fi ON fi.id=d.file_id
-        WHERE %s GROUP BY d.person_id""" % VISF):
-        out[pid] = (ph or 0, vd or 0)
+    for hid, visf in ((0, VISF), (1, VISF.replace("edit_hidden", "edit_hidden_base"))):
+        for pid, ph, vd, last in c.execute("""SELECT d.person_id, SUM(fi.kind='photo'), SUM(fi.kind='video'), MAX(fi.id)
+            FROM (SELECT DISTINCT fc.person_id, fc.file_id FROM faces fc JOIN persons p ON p.id=fc.person_id WHERE p.hidden=?) d
+            JOIN files fi ON fi.id=d.file_id WHERE %s GROUP BY d.person_id""" % visf, (hid,)):
+            out[pid] = (ph or 0, vd or 0, last or 0)
     return out
 
 
 def add_counts(c, ps):
     pc = person_counts(c)
     for p in ps:
-        ph, vd = pc.get(p["id"], (0, 0))
-        p["nphotos"], p["nvideos"], p["nfiles"] = ph, vd, ph + vd
+        ph, vd, last = pc.get(p["id"], (0, 0, 0))
+        p["nphotos"], p["nvideos"], p["nfiles"], p["last_added"] = ph, vd, ph + vd, last
     return ps
 
 
@@ -1155,8 +1159,11 @@ def api_photos(c, q):
     if g("live") != "1":
         where.append("fi.id NOT IN (SELECT video_id FROM live_pairs)")
     if g("noreview") == "1" and c.execute("SELECT 1 FROM sqlite_master WHERE name='sensitive_review'").fetchone():
-        # the Hidden page lists photos the nudity check is still asking about in their own blurred strip, not in the grid
+        # the Hidden page lists photos the nudity check is still asking about in their own "Needs review" grid
         where.append("fi.path NOT IN (SELECT path FROM sensitive_review WHERE state='hidden')")
+    if g("review") == "1":
+        has = c.execute("SELECT 1 FROM sqlite_master WHERE name='sensitive_review'").fetchone()
+        where.append("fi.path IN (SELECT path FROM sensitive_review WHERE state='hidden')" if has else "0")
     if g("stack") == "1" and g("person"):   # a person's page: only fold shots into a best shot that has them in it too
         where.append("""fi.id NOT IN (SELECT be.file_id FROM burst_extra be JOIN similar_groups b ON b.grp=be.grp AND b.best=1
                         WHERE b.file_id IN (SELECT file_id FROM faces WHERE person_id=?))"""); args.append(int(g("person")))

@@ -76,17 +76,22 @@
     if (!v.isConnected) return;
     const st = await api('/api/locked').catch(() => ({}));
     if (!v.isConnected) return;
-    v.innerHTML = title('Hidden', `${st.pin ? '<button class="btn" id="hidPin">Change PIN…</button> <button class="btn" id="hidNoPin">Remove PIN…</button>' : '<button class="btn" id="hidPin">Set a PIN…</button>'} <button class="btn" id="hidLock">🔒 Lock</button>`) +
+    const blurOn = () => localStorage.hiddenBlur !== '0';
+    v.innerHTML = title('Hidden', `<label class="hid-blursw" title="Blur the photos on this page (hover one to see it; opened photos are never blurred)"><input type="checkbox" id="hidBlur" ${blurOn() ? 'checked' : ''}> Blur</label> ${st.pin ? '<button class="btn" id="hidPin">Change PIN…</button> <button class="btn" id="hidNoPin">Remove PIN…</button>' : '<button class="btn" id="hidPin">Set a PIN…</button>'} <button class="btn" id="hidLock">🔒 Lock</button>`) +
       `<div class="muted small" style="margin:-6px 0 12px">Your locked folder: hidden photos don't appear anywhere else in the app (search, people, memories, counts, phone and family links). The files stay where they are on your drive. ${st.pin ? 'Locked with a PIN: nothing of them is shown, in the app or a browser, until the PIN is entered; it locks again after 5 minutes unused.' : inApp() ? 'Opens with Touch ID. Set a PIN to lock it in any browser too.' : 'Not locked in a browser yet: set a PIN.'}</div>`;
+    v.classList.toggle('hid-blur', blurOn());
+    $('#hidBlur').onchange = e => { localStorage.hiddenBlur = e.target.checked ? '1' : '0'; v.classList.toggle('hid-blur', e.target.checked); };
+    addEventListener('hashchange', () => v.classList.remove('hid-blur'), { once: true });
     $('#hidLock').onclick = () => { relock(); location.hash = '#/photos'; };
     $('#hidPin').onclick = () => setPin(st.pin);
     const np = $('#hidNoPin'); if (np) np.onclick = removePin;
     const host = document.createElement('div'); v.appendChild(host);
-    const grid = new Grid(v, { private: 1, noreview: 1 }, {   // photos still under "Needs review" stay in their blurred strip
+    if (typeof sensitiveBox === 'function') { try { await sensitiveBox(host); } catch (e) { } }
+    if (!v.isConnected) return;
+    const grid = new Grid(v, { private: 1, noreview: 1 }, {   // photos still under "Needs review" are in their own grid above
       empty: 'Photos you hide appear here. Select photos anywhere (or right-click one) and choose “🔒 Hide”.',
       selActions: (ids, g) => [{ label: 'Unhide', primary: true, fn: async () => { await post('/api/private/remove', { files: ids }); g.removeIds(ids); toast(`${ids.length} back in your library`); if (typeof refreshStats === 'function') refreshStats(); } }],
     });
-    if (typeof sensitiveBox === 'function') { try { const b = await sensitiveBox(v, grid); if (host.isConnected) host.appendChild(b); } catch (e) { } }
   };
   // sidebar entry, under Recently deleted
   const tr = document.querySelector('nav a[data-nav="trash"], a[data-nav="trash"]');

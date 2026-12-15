@@ -480,7 +480,7 @@ async function showItem() {
   const it = V.grid.items[V.idx]; if (!it) return;
   const token = ++V.token;
   V.file = null; $('#vFav').textContent = '☆'; $('#vFav').classList.remove('on'); renderPanel();   // never act on the previous photo while this one loads
-  const media = $('.v-media'); media.innerHTML = '';
+  const media = $('.v-media'); media.innerHTML = ''; zoomBar(1, false);
   $$('.livebtn').forEach(b => b.remove()); V.playLive = null;
   const frame = h('div', 'frame'); media.appendChild(frame);
   $('.v-prev').style.visibility = V.idx > 0 ? '' : 'hidden';
@@ -790,11 +790,39 @@ function startDraw() {
 
 $('.v-media').addEventListener('dblclick', e => {
   const fr = e.target.closest('.frame'); if (!fr || V.drawing || !$('img.main', fr)) return;
-  if (fr.classList.toggle('zoomed')) zoomTo(fr, e);
+  setZoom(fr.classList.contains('zoomed') ? 1 : 2.5, e);
 });
 $('.v-media').addEventListener('mousemove', e => { const fr = $('.v-media .frame.zoomed'); if (fr) zoomTo(fr, e); });
+// Scrolling (or pinching) on a photo or video zooms toward the pointer and shows the zoom bar.
+const zMedia = fr => fr && ($('img.main', fr) || $('video:not(.motion)', fr));
+const zNow = () => { const fr = $('.v-media .frame.zoomed'); return fr ? parseFloat(fr.style.getPropertyValue('--z')) || 2.5 : 1; };
+let zHideT = null;
+function setZoom(z, e) {
+  const fr = $('.v-media .frame'); if (!zMedia(fr)) return;
+  z = Math.max(1, Math.min(8, z)); if (z < 1.03) z = 1;
+  fr.style.setProperty('--z', z); fr.classList.toggle('zoomed', z > 1);
+  if (e && e.clientX !== undefined && z > 1) zoomTo(fr, e);
+  zoomBar(z, true);
+}
+function zoomBar(z, show) {
+  const b = $('#vZoom'); $('#vZr').value = Math.round(z * 100); $('#vZpct').textContent = Math.round(z * 100) + '%';
+  clearTimeout(zHideT);
+  if (show) b.hidden = false;
+  if (!show || z <= 1) zHideT = setTimeout(() => { if (!b.matches(':hover') && zNow() <= 1) b.hidden = true; }, show ? 2500 : 0);
+}
+$('.v-media').addEventListener('wheel', e => {
+  if (V.drawing || !zMedia($('.v-media .frame')) || e.target.closest('.vnote')) return;
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+  setZoom(zNow() * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.002)), e);
+}, { passive: false });
+$('#vZr').oninput = e => setZoom(e.target.value / 100);
+$('#vZin').onclick = () => setZoom(zNow() * 1.25);
+$('#vZout').onclick = () => setZoom(zNow() / 1.25);
+$('#vZfit').onclick = () => setZoom(1);
+$('#vZoom').onmouseleave = () => zoomBar(zNow(), true);
 function zoomTo(fr, e) {
-  const r = $('img.main', fr).getBoundingClientRect(), z = fr.classList.contains('zoomed') ? 2.5 : 1;
+  const r = zMedia(fr).getBoundingClientRect();
   // origin follows the pointer, so moving the mouse pans around the zoomed photo
   const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
   fr.style.transformOrigin = `${Math.max(0, Math.min(1, x)) * 100}% ${Math.max(0, Math.min(1, y)) * 100}%`;
@@ -822,7 +850,7 @@ $('#viewer').addEventListener('contextmenu', e => {
 function viewerMenu() {
   return [
     ['Slideshow', () => slideshow(true)],
-    ['Zoom in / out (double-click)', () => { const fr = $('.v-media .frame'); if (fr && $('img.main', fr)) fr.classList.toggle('zoomed'); }],
+    ['Zoom in / out (double-click or scroll)', () => setZoom(zNow() > 1 ? 1 : 2.5)],
     '-',
     ['Open original file', () => open('/original/' + V.file.id, '_blank')],
     ['Show in Finder', () => post('/api/reveal', { id: V.file.id })],
@@ -1144,7 +1172,7 @@ async function pagePeople(q) {
   const v = view();
   const hideMode = q.get('edit') === '1';
   v.innerHTML = title('People', hideMode ? `<button class="btn filled" onclick="location.hash='#/people'">Done</button>` :
-    `<input class="pfilter" id="pFilter" type="search" placeholder="Filter people"><a class="btn" href="#/wall">▦ Face wall</a><a class="btn" href="#/constellation">✺ Who's with whom</a><a class="btn" href="#/review">☺ Is this them?</a><a class="btn" href="#/unassigned">Unnamed faces</a><button class="btn" id="hideBtn">Show &amp; hide people</button>`) +
+    `<input class="pfilter" id="pFilter" type="search" placeholder="Filter people"><div class="seg" id="pSort" title="Named people always come first"><button data-s="photos">Most photos</button><button data-s="recent">Recently added</button></div><a class="btn" href="#/wall">▦ Face wall</a><a class="btn" href="#/constellation">✺ Who's with whom</a><a class="btn" href="#/review">☺ Is this them?</a><a class="btn" href="#/unassigned">Unnamed faces</a><button class="btn" id="hideBtn">Show &amp; hide people</button>`) +
     (hideMode ? '<div class="muted" style="margin-bottom:14px">Click people to hide or show them. Hidden people, and every photo they’re in (group photos too), disappear from your timeline, People, search, memories and sharing. Nothing is deleted; show them again any time.</div>' : '') +
     '<div class="pgrid" id="pg"></div>';
   if (!hideMode) $('#hideBtn', v).onclick = () => location.hash = '#/people?edit=1';
@@ -1153,7 +1181,13 @@ async function pagePeople(q) {
   const all = all0.filter(p => hideMode || !p.hidden);
   const showAll = hideMode || q.get('all') === '1';
   const minor = p => !p.name && !p.suggested && p.nfiles < 4;
-  const ps = (showAll ? all : all.filter(p => !minor(p))).sort((a, b) => (b.nfiles || 0) - (a.nfiles || 0) || a.id - b.id);   // always biggest first
+  // Named people first, then guesses ("Name?"), then unnamed; within each, most photos or newest added first.
+  const sortBy = localStorage.peopleSort === 'recent' ? 'recent' : 'photos';
+  const tier = p => p.name ? 0 : p.suggested ? 1 : 2;
+  const key = sortBy === 'recent' ? p => p.last_added || 0 : p => p.nfiles || 0;
+  const ps = (showAll ? all : all.filter(p => !minor(p))).sort((a, b) => tier(a) - tier(b) || key(b) - key(a) || (b.nfiles || 0) - (a.nfiles || 0) || a.id - b.id);
+  const sg = $('#pSort', v);
+  if (sg) { $$('button', sg).forEach(b => { b.classList.toggle('on', b.dataset.s === sortBy); b.onclick = () => { localStorage.peopleSort = b.dataset.s; pagePeople(q); }; }); }
   const nMinor = all.length - ps.length;
   const pg = $('#pg', v);
   if (!ps.length) { pg.outerHTML = '<div class="empty">No people yet — faces are grouped after the scan finishes.</div>'; return; }
@@ -1768,8 +1802,9 @@ document.addEventListener('keydown', e => {
   if (!$('#viewer').hidden) {
     if (typing) { if (e.key === 'Escape') { document.activeElement.blur(); V.pick = null; drawBoxes(); renderPanel(); } return; }
     if (e.key === 'Escape' && slideT) { slideshow(false); return; }
-    if (e.key === 'Escape' && $('.v-media .frame.zoomed')) { $('.v-media .frame.zoomed').classList.remove('zoomed'); return; }
-    if (key === 'z') { const fr = $('.v-media .frame'); if (fr && $('img.main', fr)) fr.classList.toggle('zoomed'); return; }
+    if (e.key === 'Escape' && $('.v-media .frame.zoomed')) { setZoom(1); return; }
+    if (key === 'z') { setZoom(zNow() > 1 ? 1 : 2.5); return; }
+    if (e.key === '+' || e.key === '=' || e.key === '-') { setZoom(zNow() * (e.key === '-' ? 1 / 1.25 : 1.25)); return; }
     if (e.key === ' ' && (V.grid.items[V.idx] || {}).kind === 'video') { const v = $('.v-media video'); if (v) { e.preventDefault(); v.paused ? v.play() : v.pause(); } return; }
     if (e.key === 'Escape') { if (V.pick || V.drawing) { V.pick = null; V.drawing = false; const fr = $('.v-media .frame'); if (fr) fr.classList.remove('drawing'); drawBoxes(); renderPanel(); } else closeViewer(); }
     else if (e.key === 'ArrowLeft') step(-1);
@@ -1797,7 +1832,7 @@ function showKeys() {
   modal(`<h3>Keyboard shortcuts</h3><table class="keys">
     ${k(['/'], 'Search')}${k(['?'], 'This list')}${k(['Esc'], 'Close / clear selection')}
     <tr><td colspan="2" class="muted small" style="padding-top:12px">Photo viewer</td></tr>
-    ${k(['←', '→'], 'Previous / next')}${k(['I'], 'Info')}${k(['E'], 'Edit photo')}${k(['Shift', 'E'], 'Name faces')}${k(['F'], 'Favorite')}${k(['⌫'], 'Move to Recently deleted')}${k(['Esc'], 'Close the photo')}${k(['Z'], 'Zoom (or double-click)')}${k(['Space'], 'Play / pause video')}${k(['L'], 'Play Live Photo')}
+    ${k(['←', '→'], 'Previous / next')}${k(['I'], 'Info')}${k(['E'], 'Edit photo')}${k(['Shift', 'E'], 'Name faces')}${k(['F'], 'Favorite')}${k(['⌫'], 'Move to Recently deleted')}${k(['Esc'], 'Close the photo')}${k(['Z'], 'Zoom (or double-click)')}${k(['+', '/', '−'], 'Zoom in / out (or scroll)')}${k(['Space'], 'Play / pause video')}${k(['L'], 'Play Live Photo')}
     <tr><td colspan="2" class="muted small" style="padding-top:12px">Is this them?</td></tr>
     ${k(['Y'], 'Yes')}${k(['N'], 'No')}${k(['S'], 'Not sure')}${k(['X'], 'Not a face')}
     <tr><td colspan="2" class="muted small" style="padding-top:12px">Photos</td></tr>

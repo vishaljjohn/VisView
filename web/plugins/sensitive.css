@@ -8,9 +8,9 @@
 .sens-auto { display: flex; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 10px; }
 .sens-h { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .sens-btns { display: flex; gap: 8px; margin-bottom: 10px; }
-.sens-grid { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
-.sens-t { position: relative; width: 110px; height: 110px; border-radius: 8px; overflow: hidden; cursor: pointer; outline: 3px solid transparent; }
-.sens-t img { width: 100%; height: 100%; object-fit: cover; filter: blur(14px); transform: scale(1.15); transition: filter .15s; }
-.sens-t:hover img { filter: none; }
-.sens-t.sel { outline-color: var(--accent); }
-.sens-t .sv { position: absolute; right: 6px; bottom: 4px; color: #fff; text-shadow: 0 0 4px #000; font-size: 12px; }
+.sens-h .grow { flex: 1; }
+.sens-rev { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+/* the Hidden page's Blur switch (hidden.js): every photo there is blurred until you hover it */
+.hid-blursw { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin-right: 8px; cursor: pointer; }
+.hid-blur .jgrid .t img, .hid-blur .jgrid .t video { filter: blur(16px); transition: filter .15s; }
+.hid-blur .jgrid .t:hover img, .hid-blur .jgrid .t:hover video { filter: none; }

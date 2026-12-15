@@ -141,6 +141,7 @@ def api_checks(a, lib, store):
     print("People")
     people = a.get("/api/people").get("people") or []
     check("People list", len(people) >= 2, len(people))
+    check("People list says when each person's newest photo was added", all("last_added" in p for p in people), people[:1])
     big = sorted(people, key=lambda p: -(p.get("nfaces") or 0))
     pa = big[0]["id"]
     r = a.post("/api/person/rename", {"id": pa, "name": "Test Person A"})
@@ -184,6 +185,7 @@ def api_checks(a, lib, store):
     check("One keeper per duplicate group", len(keep) == len(paths), keep)
     sp = a.get("/api/sensitive/pending")
     check("Nudity check: nothing hidden in the sample", sp.get("n") == 0, sp)
+    check("...so the Hidden page's \"Needs review\" grid is empty", a.get("/api/photos?private=1&review=1&limit=1").get("total") == 0)
     qs = a.get("/api/quick/summary")
     check("Quick name summary", "faces" in qs and "groups" in qs, qs)
     a.get("/api/quick/faces?limit=5")
@@ -419,6 +421,8 @@ def watch_checks(tmp):
             a.post("/api/person/hide", {"id": p0["id"], "hidden": True})
             n1, s1 = a.get("/api/photos?limit=1")["total"], a.get("/api/stats")["photos"]
             check("Hiding a person hides every photo they're in (timeline and counts)", mine > 0 and n1 == n0 - mine and s1 < s0, (n0, n1, mine, s0, s1))
+            hp = [p for p in a.get("/api/people?all=1").get("people", []) if p["id"] == p0["id"]]
+            check("...but People still says how many photos a hidden person is in", hp and hp[0]["nfiles"] == p0["nfiles"], (hp[:1], p0["nfiles"]))
             mem = [m.get("title") for m in a.get("/api/memories2") if m.get("person") == p0["id"]]
             check("...and every memory about them", not mem, mem)
             a.post("/api/person/hide", {"id": p0["id"], "hidden": False})
